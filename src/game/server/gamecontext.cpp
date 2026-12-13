@@ -3985,6 +3985,12 @@ void CGameContext::RegisterDDRaceCommands()
 	Console()->Register("undeep", "", CFGFLAG_SERVER | CMDFLAG_TEST, ConUnDeep, this, "Puts you out of deep freeze");
 	Console()->Register("livefreeze", "", CFGFLAG_SERVER | CMDFLAG_TEST, ConLiveFreeze, this, "Makes you live frozen");
 	Console()->Register("unlivefreeze", "", CFGFLAG_SERVER | CMDFLAG_TEST, ConUnLiveFreeze, this, "Puts you out of live freeze");
+	Console()->Register("lazy_tele", "i[client-id] f[x] f[y]", CFGFLAG_SERVER, ConLazyTele, this, "Teleports a client to tile coordinates (LazyClient warmup)");
+	Console()->Register("lazy_vel", "i[client-id] f[vx] f[vy]", CFGFLAG_SERVER, ConLazyVel, this, "Sets a client's velocity (LazyClient warmup)");
+	Console()->Register("lazy_freeze", "i[client-id] i[seconds]", CFGFLAG_SERVER, ConLazyFreeze, this, "Freezes a client for a number of seconds (LazyClient warmup)");
+	Console()->Register("lazy_unfreeze", "i[client-id]", CFGFLAG_SERVER, ConLazyUnfreeze, this, "Unfreezes a client (LazyClient warmup)");
+	Console()->Register("lazy_deep", "i[client-id]", CFGFLAG_SERVER, ConLazyDeep, this, "Deep-freezes a client (LazyClient warmup)");
+	Console()->Register("lazy_undeep", "i[client-id]", CFGFLAG_SERVER, ConLazyUnDeep, this, "Removes a client's deep freeze (LazyClient warmup)");
 	Console()->Register("left", "?i[tiles]", CFGFLAG_SERVER | CMDFLAG_TEST, ConGoLeft, this, "Makes you move 1 tile left");
 	Console()->Register("right", "?i[tiles]", CFGFLAG_SERVER | CMDFLAG_TEST, ConGoRight, this, "Makes you move 1 tile right");
 	Console()->Register("up", "?i[tiles]", CFGFLAG_SERVER | CMDFLAG_TEST, ConGoUp, this, "Makes you move 1 tile up");

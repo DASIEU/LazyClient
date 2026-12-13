@@ -90,6 +90,7 @@ MACRO_CONFIG_INT(LcWarmupMoving, lc_warmup_moving, 1, 0, 1, CFGFLAG_CLIENT | CFG
 MACRO_CONFIG_INT(LcWarmupAdaptive, lc_warmup_adaptive, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Shrink warmup targets and shorten their lifetime as your streak grows")
 MACRO_CONFIG_INT(LcWarmupStats, lc_warmup_stats, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show warmup hits, streak and average reaction time")
 MACRO_CONFIG_COL(LcWarmupColor, lc_warmup_color, 0x4FC3F7FF, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_COLALPHA, "Warmup target color")
+MACRO_CONFIG_STR(LcWarmupMap, lc_warmup_map, 128, "LazyWarmup", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Map hosted by lc_warmup_host (put LazyWarmup.map in data/maps or your maps folder)")
 
 // ALED predictor
 MACRO_CONFIG_INT(LcAledPredictor, lc_aled_predictor, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show ALED prediction ghosts and the valid hammer window")

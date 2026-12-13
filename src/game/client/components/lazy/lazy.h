@@ -439,6 +439,12 @@ private:
 
 	// Dynamic aim warmup
 	static void ConWarmup(IConsole::IResult *pResult, void *pUserData);
+	static void ConWarmupHost(IConsole::IResult *pResult, void *pUserData);
+
+public:
+	void HostWarmupMap();
+
+private:
 	void RenderWarmup();
 	void ResetWarmupTarget();
 	void ResetWarmupStats();

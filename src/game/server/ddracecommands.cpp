@@ -264,6 +264,65 @@ void CGameContext::ConUnLiveFreeze(IConsole::IResult *pResult, void *pUserData)
 		pChr->SetLiveFrozen(false);
 }
 
+static CCharacter *LazyGetCharacter(CGameContext *pSelf, IConsole::IResult *pResult, int Index)
+{
+	const int ClientId = pResult->GetInteger(Index);
+	if(!CheckClientId(ClientId))
+		return nullptr;
+	return pSelf->GetPlayerChar(ClientId);
+}
+
+void CGameContext::ConLazyTele(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	CCharacter *pChr = LazyGetCharacter(pSelf, pResult, 0);
+	if(pChr)
+		pChr->SetPosition(vec2(pResult->GetFloat(1) * 32.0f, pResult->GetFloat(2) * 32.0f));
+}
+
+void CGameContext::ConLazyVel(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	CCharacter *pChr = LazyGetCharacter(pSelf, pResult, 0);
+	if(pChr)
+		pChr->SetRawVelocity(vec2(pResult->GetFloat(1), pResult->GetFloat(2)));
+}
+
+void CGameContext::ConLazyFreeze(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	CCharacter *pChr = LazyGetCharacter(pSelf, pResult, 0);
+	if(pChr)
+		pChr->Freeze(std::max(1, pResult->GetInteger(1)));
+}
+
+void CGameContext::ConLazyUnfreeze(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	CCharacter *pChr = LazyGetCharacter(pSelf, pResult, 0);
+	if(pChr)
+		pChr->Unfreeze();
+}
+
+void CGameContext::ConLazyDeep(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	CCharacter *pChr = LazyGetCharacter(pSelf, pResult, 0);
+	if(pChr)
+		pChr->SetDeepFrozen(true);
+}
+
+void CGameContext::ConLazyUnDeep(IConsole::IResult *pResult, void *pUserData)
+{
+	CGameContext *pSelf = (CGameContext *)pUserData;
+	CCharacter *pChr = LazyGetCharacter(pSelf, pResult, 0);
+	if(pChr)
+	{
+		pChr->SetDeepFrozen(false);
+		pChr->Unfreeze();
+	}
+}
+
 void CGameContext::ConShotgun(IConsole::IResult *pResult, void *pUserData)
 {
 	CGameContext *pSelf = (CGameContext *)pUserData;

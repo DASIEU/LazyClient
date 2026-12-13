@@ -366,6 +366,13 @@ void CMenus::RenderSettingsLazyGame(CUIRect MainView)
 	Left.HSplitTop(LazyMargin * 1.5f, nullptr, &Left);
 	LazySectionTitle(&Left, Localize("Dynamic Warmup"), Ui(), GameClient(), Localize("A set of adaptive drills: click targets, flick to short-lived targets, move your tee into pads, hook the dummy into a ring, or pull the dummy out of a shrinking danger ring. Targets shrink and timers shorten as your streak grows, then relax after a miss. Bind lc_warmup to a key to start or stop it during play. Clicking still fires your weapon, so use it in warmup or on a private server."));
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmup, Localize("Enable warmup"), &g_Config.m_LcWarmup, &Left, LazyLineSize);
+	Left.HSplitTop(LazyLineSize, &Button, &Left);
+	static CButtonContainer s_WarmupHostButton;
+	if(DoButton_Menu(&s_WarmupHostButton, GameClient()->m_LocalServer.IsServerRunning() ? Localize("Re-host warmup map") : Localize("Host warmup map"), 0, &Button))
+		GameClient()->m_Lazy.HostWarmupMap();
+	static CLineInput s_WarmupMapInput(g_Config.m_LcWarmupMap, sizeof(g_Config.m_LcWarmupMap));
+	DoEditBoxWithLabel(&s_WarmupMapInput, &Button, Localize("Warmup map"), "LazyWarmup", g_Config.m_LcWarmupMap, sizeof(g_Config.m_LcWarmupMap));
+	LazyInfoLabel(&Left, Localize("lc_warmup_host starts a local server with this map and connects you. Put the map in data/maps or your downloaded maps folder. The drills continue to work as an overlay on any server, and map-aware mechanics can be added on top of this map."), Ui(), TextRender());
 	if(g_Config.m_LcWarmup)
 	{
 		Left.HSplitTop(LazyLineSize, &Tabs, &Left);

@@ -3539,6 +3539,7 @@ if(TOOLS)
     demo_extract_chat.cpp
     dilate.cpp
     dummy_map.cpp
+    lazy_warmup_map.cpp
     map_convert_07.cpp
     map_diff.cpp
     map_extract.cpp

@@ -462,6 +462,12 @@ private:
 	static void ConUnDeep(IConsole::IResult *pResult, void *pUserData);
 	static void ConLiveFreeze(IConsole::IResult *pResult, void *pUserData);
 	static void ConUnLiveFreeze(IConsole::IResult *pResult, void *pUserData);
+	static void ConLazyTele(IConsole::IResult *pResult, void *pUserData);
+	static void ConLazyVel(IConsole::IResult *pResult, void *pUserData);
+	static void ConLazyFreeze(IConsole::IResult *pResult, void *pUserData);
+	static void ConLazyUnfreeze(IConsole::IResult *pResult, void *pUserData);
+	static void ConLazyDeep(IConsole::IResult *pResult, void *pUserData);
+	static void ConLazyUnDeep(IConsole::IResult *pResult, void *pUserData);
 	static void ConUnSuper(IConsole::IResult *pResult, void *pUserData);
 	static void ConSuper(IConsole::IResult *pResult, void *pUserData);
 	static void ConToggleInvincible(IConsole::IResult *pResult, void *pUserData);

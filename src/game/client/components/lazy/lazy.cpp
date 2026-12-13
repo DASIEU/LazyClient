@@ -387,6 +387,7 @@ void CLazyClient::OnConsoleInit()
 	Console()->Register("lc_hud_editor", "?i", CFGFLAG_CLIENT, ConHudEditor, this, "Open or close the HUD editor");
 	Console()->Register("lc_hud_reset", "", CFGFLAG_CLIENT, ConHudReset, this, "Reset the HUD editor layout to the defaults");
 	Console()->Register("lc_warmup", "", CFGFLAG_CLIENT, ConWarmup, this, "Toggle the dynamic aim warmup overlay");
+	Console()->Register("lc_warmup_host", "", CFGFLAG_CLIENT, ConWarmupHost, this, "Host the warmup map on a local server and connect");
 }
 
 void CLazyClient::OnReset()
@@ -4287,6 +4288,37 @@ void CLazyClient::ConWarmup(IConsole::IResult *pResult, void *pUserData)
 	g_Config.m_LcWarmup = g_Config.m_LcWarmup ? 0 : 1;
 	pThis->m_WarmupWasActive = false;
 	pThis->m_WarmupTargetValid = false;
+}
+
+void CLazyClient::ConWarmupHost(IConsole::IResult *pResult, void *pUserData)
+{
+	CLazyClient *pThis = static_cast<CLazyClient *>(pUserData);
+	pThis->HostWarmupMap();
+}
+
+void CLazyClient::HostWarmupMap()
+{
+	if(Client()->State() == IClient::STATE_ONLINE)
+		Client()->Disconnect();
+
+	if(GameClient()->m_LocalServer.IsServerRunning())
+		GameClient()->m_LocalServer.KillServer();
+
+	const int Port = g_Config.m_SvPort >= 1 && g_Config.m_SvPort <= 65535 ? g_Config.m_SvPort : 8303;
+	char aMap[160];
+	char aPort[32];
+	str_format(aMap, sizeof(aMap), "sv_map \"%s\"", g_Config.m_LcWarmupMap);
+	str_format(aPort, sizeof(aPort), "sv_port %d", Port);
+
+	if(GameClient()->m_LocalServer.RunServer({aMap, aPort, "sv_register 0", "sv_practice 1"}))
+	{
+		char aAddr[64];
+		str_format(aAddr, sizeof(aAddr), "127.0.0.1:%d", Port);
+		Client()->Connect(aAddr);
+		g_Config.m_LcWarmup = 1;
+		m_WarmupWasActive = false;
+		m_WarmupTargetValid = false;
+	}
 }
 
 void CLazyClient::ResetWarmupStats()
