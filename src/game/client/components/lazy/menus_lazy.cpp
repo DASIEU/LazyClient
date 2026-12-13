@@ -91,6 +91,38 @@ static void LazyInfoLabel(CUIRect *pRect, const char *pText, CUi *pUi, ITextRend
 	pTextRender->TextColor(pTextRender->DefaultTextColor());
 }
 
+// Click-to-listen key binding row for LazyClient actions. The captured key name
+// is written to a config string; the caller applies it through the matching
+// Bind* method afterwards. Returns true when the binding changed.
+static bool LazyKeyBindRow(CUi *pUi, CGameClient *pGameClient, CUIRect *pRect, const char *pLabel, char *pKeyName, size_t KeyNameSize, CButtonContainer *pReaderButton, CButtonContainer *pClearButton)
+{
+	CUIRect Row, Label, Spacer, Reader;
+	pRect->HSplitTop(LazyLineSize, &Row, pRect);
+	Row.VSplitLeft(210.0f, &Label, &Row);
+	Row.VSplitRight(160.0f, &Spacer, &Reader);
+
+	pUi->DoLabel(&Label, pLabel, 14.0f, TEXTALIGN_ML);
+
+	IInput *pInput = pUi->Input();
+	CBindSlot Current(KEY_UNKNOWN, KeyModifier::NONE);
+	if(pKeyName[0] != '\0')
+	{
+		const int Key = pInput->FindKeyByName(pKeyName);
+		if(Key != KEY_UNKNOWN)
+			Current.m_Key = Key;
+	}
+
+	const CKeyBinder::CKeyReaderResult Result = pGameClient->m_KeyBinder.DoKeyReader(pReaderButton, pClearButton, &Reader, Current, false);
+	if(Result.m_Bind == Current)
+		return false;
+
+	if(Result.m_Bind.m_Key == KEY_UNKNOWN)
+		pKeyName[0] = '\0';
+	else
+		str_copy(pKeyName, pInput->KeyName(Result.m_Bind.m_Key), KeyNameSize);
+	return true;
+}
+
 int CMenus::DoButton_CheckBoxWithInfo(const void *pId, const char *pText, int *pValue, CUIRect *pRect, float VMargin, const char *pInfo)
 {
 	CUIRect Row;
@@ -325,14 +357,44 @@ void CMenus::RenderSettingsLazyGame(CUIRect MainView)
 		Left.HSplitTop(LazyLineSize, &Button, &Left);
 		Ui()->DoScrollbarOption(&g_Config.m_LcGoresSwitchDelay, &g_Config.m_LcGoresSwitchDelay, &Button, Localize("Switch back delay"), 0, 500, &CUi::ms_LinearScrollbarScale, 0, "ms");
 		Left.HSplitTop(LazyLineSize, &Button, &Left);
-		static CLineInput s_GunKeyInput(g_Config.m_LcGoresGunKey, sizeof(g_Config.m_LcGoresGunKey));
-		DoEditBoxWithLabel(&s_GunKeyInput, &Button, Localize("Gun fire key"), Localize("e.g. w"), g_Config.m_LcGoresGunKey, sizeof(g_Config.m_LcGoresGunKey));
-		Left.HSplitTop(LazyMarginSmall, nullptr, &Left);
-		Left.HSplitTop(LazyLineSize, &Button, &Left);
-		static CButtonContainer s_BindGunKeyButton;
-		if(DoButton_Menu(&s_BindGunKeyButton, Localize("Apply gun key bind"), 0, &Button))
+		static CButtonContainer s_BindGunKeyButton, s_ClearGunKeyButton;
+		if(LazyKeyBindRow(Ui(), GameClient(), &Button, Localize("Gun fire key"), g_Config.m_LcGoresGunKey, sizeof(g_Config.m_LcGoresGunKey), &s_BindGunKeyButton, &s_ClearGunKeyButton))
 			GameClient()->m_Lazy.BindGunKey();
 	}
+
+	// ---------------------------------------------------------------- Dynamic warmup
+	Left.HSplitTop(LazyMargin * 1.5f, nullptr, &Left);
+	LazySectionTitle(&Left, Localize("Dynamic Warmup"), Ui(), GameClient(), Localize("A set of adaptive drills: click targets, flick to short-lived targets, move your tee into pads, hook the dummy into a ring, or pull the dummy out of a shrinking danger ring. Targets shrink and timers shorten as your streak grows, then relax after a miss. Bind lc_warmup to a key to start or stop it during play. Clicking still fires your weapon, so use it in warmup or on a private server."));
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmup, Localize("Enable warmup"), &g_Config.m_LcWarmup, &Left, LazyLineSize);
+	if(g_Config.m_LcWarmup)
+	{
+		Left.HSplitTop(LazyLineSize, &Tabs, &Left);
+		static const char *s_apWarmupDrills[] = {"Aim", "Flicks", "Movement", "Drag", "Save"};
+		static CButtonContainer s_aWarmupDrillButtons[5] = {};
+		const float DrillWidth = Tabs.w / 5.0f;
+		for(int Drill = 0; Drill < 5; ++Drill)
+		{
+			CUIRect DrillTab;
+			Tabs.VSplitLeft(DrillWidth, &DrillTab, &Tabs);
+			const int Corners = Drill == 0 ? IGraphics::CORNER_L : Drill == 4 ? IGraphics::CORNER_R :
+											  IGraphics::CORNER_NONE;
+			if(DoButton_MenuTab(&s_aWarmupDrillButtons[Drill], Localize(s_apWarmupDrills[Drill]), g_Config.m_LcWarmupMode == Drill, &DrillTab, Corners, nullptr, nullptr, nullptr, nullptr, 4.0f))
+				g_Config.m_LcWarmupMode = Drill;
+		}
+		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupCycle, Localize("Cycle drills automatically"), &g_Config.m_LcWarmupCycle, &Left, LazyLineSize);
+		Left.HSplitTop(LazyLineSize, &Button, &Left);
+		Ui()->DoScrollbarOption(&g_Config.m_LcWarmupRadius, &g_Config.m_LcWarmupRadius, &Button, Localize("Target radius"), 12, 120, &CUi::ms_LinearScrollbarScale, 0, " units");
+		Left.HSplitTop(LazyLineSize, &Button, &Left);
+		Ui()->DoScrollbarOption(&g_Config.m_LcWarmupLifetime, &g_Config.m_LcWarmupLifetime, &Button, Localize("Target lifetime"), 400, 5000, &CUi::ms_LinearScrollbarScale, 0, " ms");
+		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupMoving, Localize("Moving aim/flick targets"), &g_Config.m_LcWarmupMoving, &Left, LazyLineSize);
+		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupAdaptive, Localize("Adaptive difficulty"), &g_Config.m_LcWarmupAdaptive, &Left, LazyLineSize);
+		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupStats, Localize("Show drill stats"), &g_Config.m_LcWarmupStats, &Left, LazyLineSize);
+		static CButtonContainer s_WarmupColorReset;
+		DoLine_ColorPicker(&s_WarmupColorReset, LazyLineSize, 14.0f, 0.0f, &Left, Localize("Target color"), &g_Config.m_LcWarmupColor, color_cast<ColorRGBA>(ColorHSLA(0x4FC3F7FF, true)), true, nullptr, true);
+		LazyInfoLabel(&Left, Localize("Drag and Save need a connected dummy. The dummy is whichever local tee you are not controlling."), Ui(), TextRender());
+	}
+	static CButtonContainer s_WarmupReaderButton, s_WarmupClearButton;
+	DoLine_KeyReader(Left, s_WarmupReaderButton, s_WarmupClearButton, Localize("Warmup toggle key"), "lc_warmup");
 
 	// ---------------------------------------------------------------- Right column
 	LazySectionTitle(&Right, Localize("Antiping"), Ui(), GameClient(), g_Config.m_LcAntipingMode == 2 ? Localize("Turns antiping on when ping is at or above this value, and off when it is below.") : nullptr);
@@ -486,6 +548,17 @@ void CMenus::RenderSettingsLazyVisuals(CUIRect MainView)
 	CScrollRegionParams ScrollParams;
 	LazyBeginScroll(&MainView, &s_ScrollRegion, &ScrollParams);
 
+	LazySectionTitle(&MainView, Localize("Real Hitbox"), Ui(), GameClient(), Localize("Draws a small static dot at the center of the view, which is where your active tee's hitbox is centered with the default camera. It stays smooth instead of following the tee's per-frame render position, like BestClient's real-hitbox dot."));
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcHitboxDot, Localize("Show real hitbox dot"), &g_Config.m_LcHitboxDot, &MainView, LazyLineSize);
+	if(g_Config.m_LcHitboxDot)
+	{
+		MainView.HSplitTop(LazyLineSize, &Button, &MainView);
+		Ui()->DoScrollbarOption(&g_Config.m_LcHitboxDotSize, &g_Config.m_LcHitboxDotSize, &Button, Localize("Dot radius"), 1, 6, &CUi::ms_LinearScrollbarScale, 0, " units");
+		static CButtonContainer s_HitboxColorReset;
+		DoLine_ColorPicker(&s_HitboxColorReset, LazyLineSize, 14.0f, 0.0f, &MainView, Localize("Real hitbox color"), &g_Config.m_LcHitboxColor, color_cast<ColorRGBA>(ColorHSLA(0xFFFFFFFF, true)), true, nullptr, true);
+	}
+
+	MainView.HSplitTop(LazyMargin * 1.5f, nullptr, &MainView);
 	LazySectionTitle(&MainView, Localize("Client Logos"), Ui(), GameClient(), Localize("Shows a small logo before player names. LazyClient also tags its own skin so compatible clients can show it. The BestClient public list is fetched over the network to show its logo; disable it to stay fully local."));
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcClientLogos, Localize("Show client logos"), &g_Config.m_LcClientLogos, &MainView, LazyLineSize);
 	if(g_Config.m_LcClientLogos)
@@ -572,12 +645,8 @@ void CMenus::RenderSettingsLazyVisuals(CUIRect MainView)
 		if(g_Config.m_LcZeroGravMode != 0)
 		{
 			MainView.HSplitTop(LazyLineSize, &Button, &MainView);
-			static CLineInput s_ForcedKeyInput(g_Config.m_LcZeroGravForcedKey, sizeof(g_Config.m_LcZeroGravForcedKey));
-			DoEditBoxWithLabel(&s_ForcedKeyInput, &Button, Localize("Forced mode key"), Localize("e.g. x"), g_Config.m_LcZeroGravForcedKey, sizeof(g_Config.m_LcZeroGravForcedKey));
-			MainView.HSplitTop(LazyMarginSmall, nullptr, &MainView);
-			MainView.HSplitTop(LazyLineSize, &Button, &MainView);
-			static CButtonContainer s_BindForcedKeyButton;
-			if(DoButton_Menu(&s_BindForcedKeyButton, Localize("Apply forced key bind"), 0, &Button))
+			static CButtonContainer s_BindForcedKeyButton, s_ClearForcedKeyButton;
+			if(LazyKeyBindRow(Ui(), GameClient(), &Button, Localize("Forced mode key"), g_Config.m_LcZeroGravForcedKey, sizeof(g_Config.m_LcZeroGravForcedKey), &s_BindForcedKeyButton, &s_ClearForcedKeyButton))
 				GameClient()->m_Lazy.BindZeroGravKey();
 		}
 
@@ -955,24 +1024,16 @@ void CMenus::RenderSettingsLazyMiscellaneous(CUIRect MainView)
 	MainView.HSplitTop(LazyLineSize, &Button, &MainView);
 	Ui()->DoScrollbarOption(&g_Config.m_LcZoomStep, &g_Config.m_LcZoomStep, &Button, Localize("Zoom step"), 1, 20, &CUi::ms_LinearScrollbarScale, 0, " levels");
 
-	static CLineInput s_ZoomInKeyInput(g_Config.m_LcZoomInKey, sizeof(g_Config.m_LcZoomInKey));
-	static CLineInput s_ZoomOutKeyInput(g_Config.m_LcZoomOutKey, sizeof(g_Config.m_LcZoomOutKey));
-	static CButtonContainer s_ZoomInBindButton, s_ZoomOutBindButton;
+	static CButtonContainer s_ZoomInBindButton, s_ZoomInClearButton, s_ZoomOutBindButton, s_ZoomOutClearButton;
 	auto ZoomBindRow = [this](CUIRect *pRect, bool ZoomIn) {
-		CUIRect Row, EditBox, BindButton;
-		pRect->HSplitTop(LazyLineSize, &Row, pRect);
-		Row.VSplitRight(64.0f, &EditBox, &BindButton);
-		EditBox.VSplitRight(8.0f, &EditBox, nullptr);
 		if(ZoomIn)
 		{
-			DoEditBoxWithLabel(&s_ZoomInKeyInput, &EditBox, Localize("Zoom in key"), Localize("e.g. o"), g_Config.m_LcZoomInKey, sizeof(g_Config.m_LcZoomInKey));
-			if(DoButton_Menu(&s_ZoomInBindButton, Localize("Bind"), 0, &BindButton))
+			if(LazyKeyBindRow(Ui(), GameClient(), pRect, Localize("Zoom in key"), g_Config.m_LcZoomInKey, sizeof(g_Config.m_LcZoomInKey), &s_ZoomInBindButton, &s_ZoomInClearButton))
 				GameClient()->m_Lazy.BindZoomKey(true);
 		}
 		else
 		{
-			DoEditBoxWithLabel(&s_ZoomOutKeyInput, &EditBox, Localize("Zoom out key"), Localize("e.g. p"), g_Config.m_LcZoomOutKey, sizeof(g_Config.m_LcZoomOutKey));
-			if(DoButton_Menu(&s_ZoomOutBindButton, Localize("Bind"), 0, &BindButton))
+			if(LazyKeyBindRow(Ui(), GameClient(), pRect, Localize("Zoom out key"), g_Config.m_LcZoomOutKey, sizeof(g_Config.m_LcZoomOutKey), &s_ZoomOutBindButton, &s_ZoomOutClearButton))
 				GameClient()->m_Lazy.BindZoomKey(false);
 		}
 	};

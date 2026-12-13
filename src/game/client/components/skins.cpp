@@ -300,6 +300,22 @@ bool CSkins::LoadSkinData(const char *pName, CSkinLoadData &Data) const
 		Data.m_Info.Free();
 		return false;
 	}
+
+	// Some community skins are 4096x2048. Loading one such skin creates about
+	// two dozen sub-textures of several megabytes each, which makes uploading a
+	// single skin block the renderer for a long time. Tees are drawn small, so
+	// downscale oversized skins to keep texture creation cheap. Dimensions are
+	// kept divisible by the sprite grid to preserve the sprite layout.
+	static constexpr int MAX_SKIN_WIDTH = 1024;
+	if(Data.m_Info.m_Width > MAX_SKIN_WIDTH)
+	{
+		const int GridX = g_pData->m_aSprites[SPRITE_TEE_BODY].m_pSet->m_Gridx;
+		const int GridY = g_pData->m_aSprites[SPRITE_TEE_BODY].m_pSet->m_Gridy;
+		const int NewWidth = std::max(GridX, (MAX_SKIN_WIDTH / GridX) * GridX);
+		const int NewHeight = std::max<int>(GridY, (int)((int64_t)Data.m_Info.m_Height * NewWidth / Data.m_Info.m_Width / GridY) * GridY);
+		ResizeImage(Data.m_Info, NewWidth, NewHeight);
+	}
+
 	const size_t BodyWidth = g_pData->m_aSprites[SPRITE_TEE_BODY].m_W * (Data.m_Info.m_Width / g_pData->m_aSprites[SPRITE_TEE_BODY].m_pSet->m_Gridx);
 	const size_t BodyHeight = g_pData->m_aSprites[SPRITE_TEE_BODY].m_H * (Data.m_Info.m_Height / g_pData->m_aSprites[SPRITE_TEE_BODY].m_pSet->m_Gridy);
 	if(BodyWidth > Data.m_Info.m_Width || BodyHeight > Data.m_Info.m_Height)
@@ -520,14 +536,23 @@ void CSkins::OnShutdown()
 
 void CSkins::OnUpdate()
 {
-	// Only update skins periodically to reduce FPS impact
+	// Only update skins periodically to reduce FPS impact. Keep this interval
+	// short so skins keep streaming in; the per-update work is bounded by
+	// MaxTime below instead. Previously this formula also served as the work
+	// budget (up to 500 ms), which uploaded all pending skin textures in a
+	// single update and froze the game while a skin list was loading.
 	const std::chrono::nanoseconds StartTime = time_get_nanoseconds();
-	const std::chrono::nanoseconds MaxTime = std::chrono::milliseconds(std::clamp(round_to_int(Client()->RenderFrameTime() * 50000.0f), 25, 500));
-	if(m_ContainerUpdateTime.has_value() && StartTime - m_ContainerUpdateTime.value() < MaxTime)
+	const std::chrono::nanoseconds UpdateInterval = std::chrono::milliseconds(std::clamp(round_to_int(Client()->RenderFrameTime() * 50000.0f), 25, 50));
+	if(m_ContainerUpdateTime.has_value() && StartTime - m_ContainerUpdateTime.value() < UpdateInterval)
 	{
 		return;
 	}
 	m_ContainerUpdateTime = StartTime;
+
+	// Limit the texture upload work per update so the client keeps rendering
+	// smoothly. A single skin creates ~24 textures, so uploading many skins in
+	// one frame causes a visible hitch, especially on Windows/OpenGL.
+	const std::chrono::nanoseconds MaxTime = std::chrono::milliseconds(std::clamp(round_to_int(Client()->RenderFrameTime() * 500.0f), 2, 8));
 
 	// Update loaded state of managed skins which are not retrieved with the FindOrNullptr function
 	GameClient()->CollectManagedTeeRenderInfos([&](const char *pSkinName) {
@@ -593,9 +618,20 @@ void CSkins::UpdateUnloadSkins(CSkinLoadingStats &Stats)
 
 void CSkins::UpdateStartLoading(CSkinLoadingStats &Stats)
 {
+	// Starting every pending skin at once spawns many parallel PNG decodes and
+	// allocates a full RGBA buffer (plus a grayscale copy) for each of them.
+	// Large community skins make this so expensive that the render thread is
+	// starved and the game stutters. Start only a few jobs per update so the
+	// CPU and memory load stays smooth.
+	static constexpr int MAX_START_LOAD_JOBS_PER_UPDATE = 2;
+	int StartedJobs = 0;
 	for(auto &[_, pSkinContainer] : m_Skins)
 	{
 		if(Stats.m_NumPending == 0 || Stats.m_NumLoading + Stats.m_NumLoaded >= (size_t)g_Config.m_ClSkinsLoadedMax)
+		{
+			break;
+		}
+		if(StartedJobs >= MAX_START_LOAD_JOBS_PER_UPDATE)
 		{
 			break;
 		}
@@ -618,6 +654,7 @@ void CSkins::UpdateStartLoading(CSkinLoadingStats &Stats)
 		pSkinContainer->SetState(CSkinContainer::EState::LOADING);
 		Stats.m_NumPending--;
 		Stats.m_NumLoading++;
+		StartedJobs++;
 	}
 }
 

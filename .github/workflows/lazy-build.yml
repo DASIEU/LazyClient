@@ -113,6 +113,17 @@ jobs:
           if [ -f build/storage.cfg ]; then
             cp build/storage.cfg dist/
           fi
+          # Not from /ucrt64, so the ldd loop below does not pick them up.
+          cp build/steam_api.dll dist/
+          cp build/libwavpack-1.dll dist/
+          # MSYS2 ships SDL2 as sdl2-compat, which loads SDL3 at runtime. ldd
+          # cannot see that dependency, so copy it explicitly.
+          cp /ucrt64/bin/SDL3.dll dist/
+          # Prefer a bundled CA store so HTTPS works on machines without MSYS2.
+          # The client falls back to the Windows cert store if this is absent.
+          if [ -f /ucrt64/etc/ssl/certs/ca-bundle.crt ]; then
+            cp /ucrt64/etc/ssl/certs/ca-bundle.crt dist/data/
+          fi
           for exe in dist/LazyClient.exe dist/DDNet-Server.exe; do
             ldd "$exe" | awk '/=> \/ucrt64\// { print $3 }' | while read -r dll; do
               cp "$dll" dist/

@@ -2,6 +2,7 @@
 #if !defined(CONF_PLATFORM_EMSCRIPTEN)
 
 #include <base/dbg.h>
+#include <base/fs.h>
 #include <base/log.h>
 #include <base/str.h>
 #include <base/thread.h>
@@ -152,6 +153,34 @@ bool CHttpRequestCurl::ConfigureHandle(CURL *pHandle)
 
 #ifdef CONF_PLATFORM_ANDROID
 	curl_easy_setopt(pHandle, CURLOPT_CAPATH, "/system/etc/security/cacerts");
+#endif
+
+#if defined(CONF_FAMILY_WINDOWS)
+	// Windows builds are often run from a standalone folder that does not
+	// contain the CA bundle compiled into the MSYS2 libcurl. Prefer a CA bundle
+	// shipped in the data directory next to the executable; fall back to the
+	// native Windows certificate store if it is missing, so HTTPS requests
+	// (master server, updates, skins) do not fail with a certificate error.
+	static char s_aCaBundlePath[IO_MAX_PATH_LENGTH];
+	static const bool s_HasCaBundle = []() {
+		char aExecutablePath[IO_MAX_PATH_LENGTH];
+		if(fs_executable_path(aExecutablePath, sizeof(aExecutablePath)) != 0)
+			return false;
+		if(fs_parent_dir(aExecutablePath) != 0)
+			return false;
+		str_format(s_aCaBundlePath, sizeof(s_aCaBundlePath), "%s/data/ca-bundle.crt", aExecutablePath);
+		return fs_is_file(s_aCaBundlePath) != 0;
+	}();
+	if(s_HasCaBundle)
+	{
+		curl_easy_setopt(pHandle, CURLOPT_CAINFO, s_aCaBundlePath);
+	}
+#ifdef CURLSSLOPT_NATIVE_CA
+	else
+	{
+		curl_easy_setopt(pHandle, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+	}
+#endif
 #endif
 
 	switch(m_Type)

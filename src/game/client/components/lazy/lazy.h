@@ -433,6 +433,33 @@ private:
 	bool PathHitsFreeze(CCollision *pCollision, vec2 PrevPos, vec2 Pos) const;
 	void RenderZeroGravityWarning();
 	void RenderZeroGravityForcedStatus();
+
+	// Tee hitbox overlay
+	void RenderHitboxes();
+
+	// Dynamic aim warmup
+	static void ConWarmup(IConsole::IResult *pResult, void *pUserData);
+	void RenderWarmup();
+	void ResetWarmupTarget();
+	void ResetWarmupStats();
+	void FinishWarmupTask(bool Success);
+	void AdvanceWarmupMode();
+	int WarmupMode() const;
+	int WarmupDummyId() const;
+	float WarmupRadius() const;
+	float WarmupLifetime() const;
+	bool m_WarmupWasActive = false;
+	bool m_WarmupTargetValid = false;
+	int m_WarmupLastMode = -1;
+	vec2 m_WarmupTargetPos = vec2(0.0f, 0.0f);
+	vec2 m_WarmupTargetVel = vec2(0.0f, 0.0f);
+	float m_WarmupTargetAge = 0.0f;
+	int m_WarmupHits = 0;
+	int m_WarmupMisses = 0;
+	int m_WarmupStreak = 0;
+	int m_WarmupBestStreak = 0;
+	float m_WarmupReactionSum = 0.0f;
+	int m_WarmupReactionCount = 0;
 };
 
 #endif

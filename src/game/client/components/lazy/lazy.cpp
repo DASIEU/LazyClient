@@ -386,6 +386,7 @@ void CLazyClient::OnConsoleInit()
 	Console()->Register("lc_invite_deny", "r[name]", CFGFLAG_CLIENT, ConInviteDeny, this, "Ignore !invite whispers from this player");
 	Console()->Register("lc_hud_editor", "?i", CFGFLAG_CLIENT, ConHudEditor, this, "Open or close the HUD editor");
 	Console()->Register("lc_hud_reset", "", CFGFLAG_CLIENT, ConHudReset, this, "Reset the HUD editor layout to the defaults");
+	Console()->Register("lc_warmup", "", CFGFLAG_CLIENT, ConWarmup, this, "Toggle the dynamic aim warmup overlay");
 }
 
 void CLazyClient::OnReset()
@@ -2144,18 +2145,28 @@ void CLazyClient::ResetAutoKillState()
 void CLazyClient::UpdateAutoKill()
 {
 	const bool Enabled = g_Config.m_LcAutoKillFrozen != 0;
-	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
-	const int Team = CurrentDDRaceTeam();
+	// Use the tee that is actually being controlled (main or dummy). Looking at
+	// the main tee only can otherwise report a team while the active dummy is
+	// not in one, and then kill a tee that has no team at all.
+	const int ActiveLocalId = g_Config.m_ClDummy >= 0 && g_Config.m_ClDummy < NUM_DUMMIES ? GameClient()->m_aLocalIds[g_Config.m_ClDummy] : -1;
+	const int LocalId = ActiveLocalId >= 0 ? ActiveLocalId : GameClient()->m_Snap.m_LocalClientId;
 	const bool Online = Client()->State() == IClient::STATE_ONLINE;
 
+	int Team = TEAM_FLOCK;
 	bool Frozen = false;
 	bool Alone = false;
 	bool HasPos = false;
 	bool InFreezeTile = false;
 	vec2 Pos(0.0f, 0.0f);
-	if(Online && Team != TEAM_FLOCK && LocalId >= 0 && LocalId < MAX_CLIENTS &&
+	if(Online && LocalId >= 0 && LocalId < MAX_CLIENTS &&
 		!GameClient()->m_Snap.m_SpecInfo.m_Active)
 	{
+		// Only a real DDRace team counts. Team 0 (flock) means no team, and
+		// TEAM_SUPER is not a playable team either.
+		const int LocalTeam = GameClient()->m_Teams.Team(LocalId);
+		if(LocalTeam > TEAM_FLOCK && LocalTeam < TEAM_SUPER)
+			Team = LocalTeam;
+
 		Frozen = GameClient()->m_aClients[LocalId].m_FreezeEnd > 0 ||
 			GameClient()->m_aClients[LocalId].m_DeepFrozen;
 
@@ -2167,14 +2178,14 @@ void CLazyClient::UpdateAutoKill()
 			if(GameClient()->m_Teams.Team(i) == Team)
 				NumInTeam++;
 		}
-		Alone = NumInTeam == 1;
+		Alone = Team != TEAM_FLOCK && NumInTeam == 1;
 
 		HasPos = GameClient()->m_Snap.m_pLocalCharacter != nullptr;
 		Pos = GameClient()->m_LocalCharacterPos;
 		InFreezeTile = HasPos && IsFreezeTileAt(Collision(), Pos);
 	}
 
-	if(!Enabled || !Online || !Frozen || !Alone || !HasPos || !InFreezeTile)
+	if(!Enabled || !Online || Team == TEAM_FLOCK || !Frozen || !Alone || !HasPos || !InFreezeTile)
 	{
 		ResetAutoKillState();
 		return;
@@ -4270,10 +4281,544 @@ void CLazyClient::RenderHudEditor()
 	Graphics()->MapScreen(OldScreen);
 }
 
+void CLazyClient::ConWarmup(IConsole::IResult *pResult, void *pUserData)
+{
+	CLazyClient *pThis = static_cast<CLazyClient *>(pUserData);
+	g_Config.m_LcWarmup = g_Config.m_LcWarmup ? 0 : 1;
+	pThis->m_WarmupWasActive = false;
+	pThis->m_WarmupTargetValid = false;
+}
+
+void CLazyClient::ResetWarmupStats()
+{
+	m_WarmupHits = 0;
+	m_WarmupMisses = 0;
+	m_WarmupStreak = 0;
+	m_WarmupBestStreak = 0;
+	m_WarmupReactionSum = 0.0f;
+	m_WarmupReactionCount = 0;
+	m_WarmupTargetValid = false;
+}
+
+static constexpr int WARMUP_MODE_AIM = 0;
+static constexpr int WARMUP_MODE_FLICKS = 1;
+static constexpr int WARMUP_MODE_MOVEMENT = 2;
+static constexpr int WARMUP_MODE_DRAG = 3;
+static constexpr int WARMUP_MODE_SAVE = 4;
+static constexpr int NUM_WARMUP_MODES = 5;
+static const char *s_apWarmupModeNames[NUM_WARMUP_MODES] = {"Aim", "Flicks", "Movement", "Drag", "Save"};
+
+int CLazyClient::WarmupMode() const
+{
+	return std::clamp(g_Config.m_LcWarmupMode, 0, NUM_WARMUP_MODES - 1);
+}
+
+int CLazyClient::WarmupDummyId() const
+{
+	const int Other = !std::clamp(g_Config.m_ClDummy, 0, NUM_DUMMIES - 1);
+	if(Other < 0 || Other >= NUM_DUMMIES)
+		return -1;
+	const int Id = GameClient()->m_aLocalIds[Other];
+	if(Id < 0 || Id >= MAX_CLIENTS)
+		return -1;
+	if(!GameClient()->m_aClients[Id].m_Active || !GameClient()->m_Snap.m_aCharacters[Id].m_Active)
+		return -1;
+	return Id;
+}
+
+void CLazyClient::FinishWarmupTask(bool Success)
+{
+	if(Success)
+	{
+		m_WarmupHits++;
+		m_WarmupStreak++;
+		m_WarmupBestStreak = std::max(m_WarmupBestStreak, m_WarmupStreak);
+		if(m_WarmupTargetValid)
+		{
+			m_WarmupReactionSum += m_WarmupTargetAge * 1000.0f;
+			m_WarmupReactionCount++;
+		}
+	}
+	else
+	{
+		m_WarmupMisses++;
+		m_WarmupStreak = 0;
+	}
+	m_WarmupTargetValid = false;
+	if(g_Config.m_LcWarmupCycle)
+		AdvanceWarmupMode();
+}
+
+void CLazyClient::AdvanceWarmupMode()
+{
+	const int Current = WarmupMode();
+	const bool Dummy = WarmupDummyId() >= 0;
+	for(int Step = 1; Step <= NUM_WARMUP_MODES; Step++)
+	{
+		const int Next = (Current + Step) % NUM_WARMUP_MODES;
+		if((Next == WARMUP_MODE_DRAG || Next == WARMUP_MODE_SAVE) && !Dummy)
+			continue;
+		g_Config.m_LcWarmupMode = Next;
+		return;
+	}
+}
+
+float CLazyClient::WarmupRadius() const
+{
+	float Radius = (float)g_Config.m_LcWarmupRadius;
+	if(g_Config.m_LcWarmupAdaptive)
+		Radius = std::max(12.0f, Radius - m_WarmupStreak * 2.5f);
+	return Radius;
+}
+
+float CLazyClient::WarmupLifetime() const
+{
+	float Lifetime = g_Config.m_LcWarmupLifetime / 1000.0f;
+	if(WarmupMode() == WARMUP_MODE_FLICKS)
+		Lifetime = std::min(Lifetime, 0.7f);
+	if(g_Config.m_LcWarmupAdaptive)
+		Lifetime = std::max(0.35f, Lifetime - m_WarmupStreak * 0.06f);
+	return Lifetime;
+}
+
+void CLazyClient::ResetWarmupTarget()
+{
+	m_WarmupTargetValid = false;
+	m_WarmupTargetAge = 0.0f;
+	m_WarmupTargetVel = vec2(0.0f, 0.0f);
+
+	const int Mode = WarmupMode();
+	float Width, Height;
+	Graphics()->CalcScreenParams(Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom, &Width, &Height);
+	const vec2 Center = GameClient()->m_Camera.m_Center;
+	const float Radius = WarmupRadius();
+	const float TaskRadius = Mode == WARMUP_MODE_MOVEMENT ? std::max(18.0f, Radius * 0.6f) :
+		Mode == WARMUP_MODE_DRAG ? std::max(20.0f, Radius * 0.75f) : Radius;
+
+	auto ClampTarget = [&](vec2 Pos, float Margin) {
+		Pos.x = std::clamp(Pos.x, Center.x - Width / 2.0f + Margin, Center.x + Width / 2.0f - Margin);
+		Pos.y = std::clamp(Pos.y, Center.y - Height / 2.0f + Margin, Center.y + Height / 2.0f - Margin);
+		return Pos;
+	};
+	auto NudgeFrom = [&](const vec2 &From, float Distance, float Margin) {
+		vec2 Dir = Center - From;
+		if(length(Dir) < 1.0f)
+			Dir = vec2(1.0f, 0.0f);
+		return ClampTarget(From + normalize(Dir) * Distance, Margin);
+	};
+
+	if(Mode == WARMUP_MODE_MOVEMENT)
+	{
+		const vec2 TeePos = GameClient()->m_PredictedChar.m_Pos;
+		if(!std::isfinite(TeePos.x) || !std::isfinite(TeePos.y))
+			return;
+		const float MaxDistance = std::max(80.0f, std::min(220.0f, std::min(Width, Height) * 0.35f));
+		const float MinDistance = std::min(90.0f, MaxDistance * 0.6f);
+		bool Found = false;
+		for(int Attempt = 0; Attempt < 20 && !Found; Attempt++)
+		{
+			const float Angle = random_float(2.0f * pi);
+			vec2 Candidate = ClampTarget(TeePos + vec2(std::cos(Angle), std::sin(Angle)) * random_float(MinDistance, MaxDistance), TaskRadius + 8.0f);
+			if(distance(Candidate, TeePos) < TaskRadius + 24.0f)
+				continue;
+			if(GameClient()->Collision()->TestBox(Candidate, vec2(8.0f, 8.0f)))
+				continue;
+			float GroundY = Candidate.y;
+			bool Ground = false;
+			for(float Drop = 0.0f; Drop <= 180.0f; Drop += 8.0f)
+			{
+				if(GameClient()->Collision()->CheckPoint(Candidate.x, Candidate.y + Drop))
+				{
+					GroundY = Candidate.y + Drop;
+					Ground = true;
+					break;
+				}
+			}
+			if(!Ground)
+				continue;
+			Candidate.y = GroundY - CCharacterCore::PhysicalSize() / 2.0f;
+			if(Candidate.y < Center.y - Height / 2.0f + TaskRadius + 8.0f)
+				continue;
+			m_WarmupTargetPos = Candidate;
+			Found = true;
+		}
+		if(!Found)
+			m_WarmupTargetPos = NudgeFrom(TeePos, TaskRadius + 90.0f, TaskRadius + 8.0f);
+		m_WarmupTargetValid = true;
+		return;
+	}
+
+	if(Mode == WARMUP_MODE_DRAG || Mode == WARMUP_MODE_SAVE)
+	{
+		const int DummyId = WarmupDummyId();
+		if(DummyId < 0)
+			return;
+		const vec2 DummyPos = GameClient()->m_aClients[DummyId].m_Predicted.m_Pos;
+		if(!std::isfinite(DummyPos.x) || !std::isfinite(DummyPos.y))
+			return;
+		if(Mode == WARMUP_MODE_SAVE)
+		{
+			m_WarmupTargetPos = DummyPos;
+			m_WarmupTargetValid = true;
+			return;
+		}
+		bool Found = false;
+		for(int Attempt = 0; Attempt < 20 && !Found; Attempt++)
+		{
+			const float Angle = random_float(2.0f * pi);
+			vec2 Candidate = ClampTarget(DummyPos + vec2(std::cos(Angle), std::sin(Angle)) * random_float(100.0f, 240.0f), TaskRadius + 8.0f);
+			if(distance(Candidate, DummyPos) < TaskRadius + 30.0f)
+				continue;
+			if(GameClient()->Collision()->TestBox(Candidate, vec2(8.0f, 8.0f)))
+				continue;
+			m_WarmupTargetPos = Candidate;
+			Found = true;
+		}
+		if(!Found)
+			m_WarmupTargetPos = NudgeFrom(DummyPos, TaskRadius + 110.0f, TaskRadius + 8.0f);
+		m_WarmupTargetValid = true;
+		return;
+	}
+
+	float MaxDistance = std::min(Mode == WARMUP_MODE_FLICKS ? 300.0f : 240.0f,
+		std::min(Width, Height) * (Mode == WARMUP_MODE_FLICKS ? 0.42f : 0.32f));
+	MaxDistance = std::max(MaxDistance, Radius + 20.0f);
+	const float MinDistance = std::min(Mode == WARMUP_MODE_FLICKS ? 120.0f : 70.0f, MaxDistance * 0.55f);
+	const float Distance = random_float(MinDistance, MaxDistance);
+	const float Angle = random_float(2.0f * pi);
+	m_WarmupTargetPos = Center + vec2(std::cos(Angle), std::sin(Angle)) * Distance;
+
+	const float Margin = Radius + 8.0f;
+	m_WarmupTargetPos.x = std::clamp(m_WarmupTargetPos.x, Center.x - Width / 2.0f + Margin, Center.x + Width / 2.0f - Margin);
+	m_WarmupTargetPos.y = std::clamp(m_WarmupTargetPos.y, Center.y - Height / 2.0f + Margin, Center.y + Height / 2.0f - Margin);
+
+	if(g_Config.m_LcWarmupMoving)
+	{
+		const float Speed = random_float(25.0f, 70.0f + std::min(m_WarmupStreak, 10) * 6.0f);
+		const float Direction = random_float(2.0f * pi);
+		m_WarmupTargetVel = vec2(std::cos(Direction), std::sin(Direction)) * Speed;
+	}
+	else
+	{
+		m_WarmupTargetVel = vec2(0.0f, 0.0f);
+	}
+
+	m_WarmupTargetAge = 0.0f;
+	m_WarmupTargetValid = true;
+}
+
+void CLazyClient::RenderWarmup()
+{
+	const bool Visible = g_Config.m_LcWarmup != 0 && Client()->State() == IClient::STATE_ONLINE &&
+		!GameClient()->m_Menus.IsActive() && !GameClient()->m_Scoreboard.IsActive() &&
+		!GameClient()->m_Chat.IsActive() && !GameClient()->m_GameConsole.IsActive();
+	if(!Visible)
+	{
+		m_WarmupWasActive = false;
+		return;
+	}
+
+	int Mode = WarmupMode();
+	if(!m_WarmupWasActive)
+	{
+		ResetWarmupStats();
+		m_WarmupLastMode = Mode;
+		m_WarmupWasActive = true;
+	}
+	else if(m_WarmupLastMode != Mode)
+	{
+		m_WarmupLastMode = Mode;
+		m_WarmupTargetValid = false;
+	}
+
+	const int DummyId = WarmupDummyId();
+	const bool NeedsDummy = Mode == WARMUP_MODE_DRAG || Mode == WARMUP_MODE_SAVE;
+	if(NeedsDummy && DummyId < 0)
+		m_WarmupTargetValid = false;
+	else if(!m_WarmupTargetValid)
+		ResetWarmupTarget();
+
+	const float FrameTime = std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
+	if(m_WarmupTargetValid)
+		m_WarmupTargetAge += FrameTime;
+
+	float Width, Height;
+	Graphics()->CalcScreenParams(Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom, &Width, &Height);
+	const vec2 Center = GameClient()->m_Camera.m_Center;
+
+	const int Dummy = std::clamp(g_Config.m_ClDummy, 0, NUM_DUMMIES - 1);
+	const vec2 AimPos = GameClient()->m_Controls.m_aTargetPos[Dummy];
+	const vec2 TeePos = GameClient()->m_PredictedChar.m_Pos;
+	const bool DummyValid = DummyId >= 0;
+	const vec2 DummyPos = DummyValid ? GameClient()->m_aClients[DummyId].m_Predicted.m_Pos : vec2(0.0f, 0.0f);
+	const bool Hooked = DummyValid && GameClient()->m_PredictedChar.HookedPlayer() == DummyId;
+
+	float TaskRadius = WarmupRadius();
+	if(Mode == WARMUP_MODE_MOVEMENT)
+		TaskRadius = std::max(18.0f, TaskRadius * 0.6f);
+	else if(Mode == WARMUP_MODE_DRAG)
+		TaskRadius = std::max(20.0f, TaskRadius * 0.75f);
+
+	auto DangerRadiusFor = [&](float Age) {
+		const float Start = std::max(60.0f, WarmupRadius());
+		const float Min = std::max(18.0f, WarmupRadius() * 0.35f);
+		const float T = std::clamp(Age / std::max(0.001f, WarmupLifetime()), 0.0f, 1.0f);
+		return Start + (Min - Start) * T;
+	};
+
+	if(m_WarmupTargetValid && (Mode == WARMUP_MODE_AIM || Mode == WARMUP_MODE_FLICKS) && g_Config.m_LcWarmupMoving)
+	{
+		m_WarmupTargetPos += m_WarmupTargetVel * FrameTime;
+		const float Margin = TaskRadius + 6.0f;
+		if(m_WarmupTargetPos.x < Center.x - Width / 2.0f + Margin)
+		{
+			m_WarmupTargetPos.x = Center.x - Width / 2.0f + Margin;
+			m_WarmupTargetVel.x = absolute(m_WarmupTargetVel.x);
+		}
+		else if(m_WarmupTargetPos.x > Center.x + Width / 2.0f - Margin)
+		{
+			m_WarmupTargetPos.x = Center.x + Width / 2.0f - Margin;
+			m_WarmupTargetVel.x = -absolute(m_WarmupTargetVel.x);
+		}
+		if(m_WarmupTargetPos.y < Center.y - Height / 2.0f + Margin)
+		{
+			m_WarmupTargetPos.y = Center.y - Height / 2.0f + Margin;
+			m_WarmupTargetVel.y = absolute(m_WarmupTargetVel.y);
+		}
+		else if(m_WarmupTargetPos.y > Center.y + Height / 2.0f - Margin)
+		{
+			m_WarmupTargetPos.y = Center.y + Height / 2.0f - Margin;
+			m_WarmupTargetVel.y = -absolute(m_WarmupTargetVel.y);
+		}
+	}
+
+	if(m_WarmupTargetValid)
+	{
+		bool Success = false;
+		bool Failed = false;
+
+		if(Mode == WARMUP_MODE_AIM || Mode == WARMUP_MODE_FLICKS)
+		{
+			if(Input()->KeyPress(KEY_MOUSE_1))
+			{
+				if(distance(AimPos, m_WarmupTargetPos) <= TaskRadius)
+					Success = true;
+				else
+				{
+					m_WarmupMisses++;
+					m_WarmupStreak = 0;
+				}
+			}
+		}
+		else if(Mode == WARMUP_MODE_MOVEMENT)
+		{
+			if(distance(TeePos, m_WarmupTargetPos) <= TaskRadius)
+				Success = true;
+		}
+		else if(Mode == WARMUP_MODE_DRAG)
+		{
+			if(DummyValid && Hooked && distance(DummyPos, m_WarmupTargetPos) <= TaskRadius)
+				Success = true;
+		}
+		else if(Mode == WARMUP_MODE_SAVE)
+		{
+			if(DummyValid && Hooked && distance(DummyPos, m_WarmupTargetPos) >= DangerRadiusFor(m_WarmupTargetAge))
+				Success = true;
+		}
+
+		if(!Success && m_WarmupTargetAge >= WarmupLifetime())
+			Failed = true;
+
+		if(Success || Failed)
+			FinishWarmupTask(Success);
+	}
+
+	if(!m_WarmupTargetValid)
+	{
+		const int NextMode = WarmupMode();
+		if((NextMode != WARMUP_MODE_DRAG && NextMode != WARMUP_MODE_SAVE) || WarmupDummyId() >= 0)
+		{
+			m_WarmupLastMode = NextMode;
+			ResetWarmupTarget();
+		}
+	}
+
+	const int DrawMode = WarmupMode();
+	const int DrawDummyId = WarmupDummyId();
+	const bool DrawDummyValid = DrawDummyId >= 0;
+	const vec2 DrawDummyPos = DrawDummyValid ? GameClient()->m_aClients[DrawDummyId].m_Predicted.m_Pos : vec2(0.0f, 0.0f);
+	const bool DrawHooked = DrawDummyValid && GameClient()->m_PredictedChar.HookedPlayer() == DrawDummyId;
+	const bool DrawNeedsDummy = DrawMode == WARMUP_MODE_DRAG || DrawMode == WARMUP_MODE_SAVE;
+	const bool HaveTarget = m_WarmupTargetValid && (!DrawNeedsDummy || DrawDummyValid);
+
+	float DrawRadius = WarmupRadius();
+	if(DrawMode == WARMUP_MODE_MOVEMENT)
+		DrawRadius = std::max(18.0f, DrawRadius * 0.6f);
+	else if(DrawMode == WARMUP_MODE_DRAG)
+		DrawRadius = std::max(20.0f, DrawRadius * 0.75f);
+
+	const float DrawDanger = DrawMode == WARMUP_MODE_SAVE ? DangerRadiusFor(m_WarmupTargetAge) : 0.0f;
+	const float DrawLifetime = WarmupLifetime();
+	const float Remaining = std::clamp(1.0f - m_WarmupTargetAge / std::max(0.001f, DrawLifetime), 0.0f, 1.0f);
+
+	const CScreenRect OldScreen = Graphics()->GetScreen();
+	Graphics()->MapScreen(Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom));
+	Graphics()->TextureClear();
+	Graphics()->BlendNormal();
+
+	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_LcWarmupColor, true));
+	const ColorRGBA DangerColor(1.0f, 0.32f, 0.22f, 1.0f);
+	Graphics()->QuadsBegin();
+	if(HaveTarget)
+	{
+		if(DrawMode == WARMUP_MODE_SAVE)
+		{
+			Graphics()->SetColor(DangerColor.WithAlpha(0.14f));
+			Graphics()->DrawCircle(m_WarmupTargetPos.x, m_WarmupTargetPos.y, DrawDanger, 48);
+			Graphics()->SetColor(DangerColor.WithAlpha(0.34f));
+			Graphics()->DrawCircle(m_WarmupTargetPos.x, m_WarmupTargetPos.y, DrawDanger * Remaining, 48);
+			Graphics()->SetColor(DangerColor.WithAlpha(0.95f));
+			Graphics()->DrawCircle(DrawDummyPos.x, DrawDummyPos.y, 5.0f, 16);
+		}
+		else
+		{
+			Graphics()->SetColor(Color.WithAlpha(0.16f));
+			Graphics()->DrawCircle(m_WarmupTargetPos.x, m_WarmupTargetPos.y, DrawRadius, 40);
+			Graphics()->SetColor(Color.WithAlpha(0.24f));
+			Graphics()->DrawCircle(m_WarmupTargetPos.x, m_WarmupTargetPos.y, DrawRadius * Remaining, 40);
+			Graphics()->SetColor(Color.WithAlpha(0.95f));
+			Graphics()->DrawCircle(m_WarmupTargetPos.x, m_WarmupTargetPos.y, std::max(2.5f, DrawRadius * 0.22f), 24);
+		}
+	}
+	Graphics()->SetColor(Color.WithAlpha(0.9f));
+	Graphics()->DrawCircle(AimPos.x, AimPos.y, 4.0f, 16);
+	Graphics()->QuadsEnd();
+
+	Graphics()->LinesBegin();
+	if(HaveTarget && DrawMode == WARMUP_MODE_MOVEMENT)
+	{
+		Graphics()->SetColor(Color.WithAlpha(0.45f));
+		const IGraphics::CLineItem Guide(TeePos.x, TeePos.y, m_WarmupTargetPos.x, m_WarmupTargetPos.y);
+		Graphics()->LinesDraw(&Guide, 1);
+	}
+	else if(HaveTarget && DrawMode == WARMUP_MODE_DRAG && DrawDummyValid)
+	{
+		Graphics()->SetColor(Color.WithAlpha(0.45f));
+		const IGraphics::CLineItem Guide(DrawDummyPos.x, DrawDummyPos.y, m_WarmupTargetPos.x, m_WarmupTargetPos.y);
+		Graphics()->LinesDraw(&Guide, 1);
+	}
+	else if(HaveTarget && DrawMode == WARMUP_MODE_SAVE && DrawDummyValid)
+	{
+		Graphics()->SetColor(DangerColor.WithAlpha(0.45f));
+		const IGraphics::CLineItem Guide(m_WarmupTargetPos.x, m_WarmupTargetPos.y, DrawDummyPos.x, DrawDummyPos.y);
+		Graphics()->LinesDraw(&Guide, 1);
+	}
+
+	Graphics()->SetColor(Color.WithAlpha(0.75f));
+	const IGraphics::CLineItem aCross[] = {
+		{AimPos.x - 9.0f, AimPos.y, AimPos.x - 4.0f, AimPos.y},
+		{AimPos.x + 4.0f, AimPos.y, AimPos.x + 9.0f, AimPos.y},
+		{AimPos.x, AimPos.y - 9.0f, AimPos.x, AimPos.y - 4.0f},
+		{AimPos.x, AimPos.y + 4.0f, AimPos.x, AimPos.y + 9.0f},
+	};
+	Graphics()->LinesDraw(aCross, sizeof(aCross) / sizeof(aCross[0]));
+	Graphics()->LinesEnd();
+
+	Graphics()->MapScreen(OldScreen);
+
+	if(!g_Config.m_LcWarmupStats)
+		return;
+
+	char aLines[8][128];
+	int NumLines = 0;
+	const char *pModeName = DrawMode >= 0 && DrawMode < NUM_WARMUP_MODES ? s_apWarmupModeNames[DrawMode] : "Aim";
+	if(g_Config.m_LcWarmupCycle)
+		str_format(aLines[NumLines++], sizeof(aLines[0]), "Drill: %s (cycle)", pModeName);
+	else
+		str_format(aLines[NumLines++], sizeof(aLines[0]), "Drill: %s", pModeName);
+	str_format(aLines[NumLines++], sizeof(aLines[0]), "Hits: %d   Misses: %d", m_WarmupHits, m_WarmupMisses);
+	str_format(aLines[NumLines++], sizeof(aLines[0]), "Streak: %d   Best: %d", m_WarmupStreak, m_WarmupBestStreak);
+	if(m_WarmupReactionCount > 0)
+		str_format(aLines[NumLines++], sizeof(aLines[0]), "Avg reaction: %.0f ms", m_WarmupReactionSum / m_WarmupReactionCount);
+	else
+		str_copy(aLines[NumLines++], "Avg reaction: -", sizeof(aLines[0]));
+	if(DrawNeedsDummy)
+		str_format(aLines[NumLines++], sizeof(aLines[0]), "Dummy: %s", DrawHooked ? "hooked" : "not hooked");
+	if(DrawMode == WARMUP_MODE_DRAG)
+		str_copy(aLines[NumLines++], "Hook the dummy into the ring", sizeof(aLines[0]));
+	else if(DrawMode == WARMUP_MODE_SAVE)
+		str_copy(aLines[NumLines++], "Pull the dummy out of the red ring", sizeof(aLines[0]));
+	else if(DrawMode == WARMUP_MODE_MOVEMENT)
+		str_copy(aLines[NumLines++], "Move your tee into the ring", sizeof(aLines[0]));
+	else if(DrawMode == WARMUP_MODE_FLICKS)
+		str_copy(aLines[NumLines++], "Flick to the target before it expires", sizeof(aLines[0]));
+	else
+		str_copy(aLines[NumLines++], "Click the target", sizeof(aLines[0]));
+	if(DrawNeedsDummy && !DrawDummyValid)
+		str_copy(aLines[NumLines++], "No dummy connected", sizeof(aLines[0]));
+	else if(DrawMode == WARMUP_MODE_SAVE)
+		str_format(aLines[NumLines++], sizeof(aLines[0]), "Danger radius: %.0f", DrawDanger);
+	else
+		str_format(aLines[NumLines++], sizeof(aLines[0]), "Target radius: %.0f", DrawRadius);
+
+	const CScreenRect StatsScreen = Graphics()->GetScreen();
+	Graphics()->MapScreenToSize(300.0f * Graphics()->ScreenAspect(), 300.0f);
+	const float FontSize = 10.0f;
+	float MaxTextWidth = 0.0f;
+	for(int i = 0; i < NumLines; i++)
+		MaxTextWidth = std::max(MaxTextWidth, TextRender()->TextWidth(FontSize, aLines[i]));
+	const float BoxWidth = MaxTextWidth + 14.0f;
+	const float BoxHeight = NumLines * 12.0f + 8.0f;
+	CUIRect Box = {150.0f * Graphics()->ScreenAspect() - BoxWidth / 2.0f, 300.0f - BoxHeight - 8.0f, BoxWidth, BoxHeight};
+	Box.Draw(ColorRGBA(0.05f, 0.08f, 0.12f, 0.82f), IGraphics::CORNER_ALL, 4.0f);
+	TextRender()->TextColor(Color);
+	float y = Box.y + 4.0f;
+	for(int i = 0; i < NumLines; i++)
+	{
+		TextRender()->Text(Box.x + 7.0f, y, FontSize, aLines[i]);
+		y += 12.0f;
+	}
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	Graphics()->MapScreen(StatsScreen);
+}
+
+void CLazyClient::RenderHitboxes()
+{
+	if(!g_Config.m_LcHitboxDot)
+		return;
+	if(Client()->State() != IClient::STATE_ONLINE ||
+		GameClient()->m_Menus.IsActive() || GameClient()->m_Scoreboard.IsActive() ||
+		GameClient()->m_Snap.m_SpecInfo.m_Active)
+		return;
+
+	const int ActiveClientId = GameClient()->m_aLocalIds[std::clamp(g_Config.m_ClDummy, 0, NUM_DUMMIES - 1)];
+	if(ActiveClientId < 0 || ActiveClientId >= MAX_CLIENTS)
+		return;
+	if(!GameClient()->m_aClients[ActiveClientId].m_Active)
+		return;
+
+	// Draw the dot in screen space at the view center, like BestClient's static
+	// real-hitbox dot: it never jumps around with the tee's render position and
+	// stays smooth because the camera is already interpolated.
+	const CScreenRect OldScreen = Graphics()->GetScreen();
+	const vec2 Center = GameClient()->m_Camera.m_Center;
+	const vec2 Pos = Center;
+	Graphics()->MapScreen(Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom));
+	Graphics()->TextureClear();
+	Graphics()->BlendNormal();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_LcHitboxColor, true)));
+	Graphics()->DrawCircle(Pos.x, Pos.y, (float)g_Config.m_LcHitboxDotSize, 12);
+	Graphics()->QuadsEnd();
+	Graphics()->MapScreen(OldScreen);
+}
+
 void CLazyClient::OnRender()
 {
 	if(!m_HudLayoutLoaded)
 		LoadHudLayout();
+	RenderHitboxes();
+	RenderWarmup();
 	RenderZeroGravityForcedStatus();
 	RenderZeroGravityWarning();
 	RenderTelemetry();

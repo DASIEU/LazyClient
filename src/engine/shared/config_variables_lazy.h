@@ -75,6 +75,22 @@ MACRO_CONFIG_STR(LcZeroGravText, lc_zerograv_text, 64, "", CFGFLAG_CLIENT | CFGF
 MACRO_CONFIG_COL(LcZeroGravTextColor, lc_zerograv_text_color, 0xFF0EFFF0, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_COLALPHA, "Zero-gravity warning text color")
 MACRO_CONFIG_COL(LcZeroGravBgColor, lc_zerograv_bg_color, 0xDB01E54A, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_COLALPHA, "Zero-gravity warning background color")
 
+// Real tee hitbox
+MACRO_CONFIG_INT(LcHitboxDot, lc_hitbox_dot, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show a dot at the real center of your tee's hitbox")
+MACRO_CONFIG_INT(LcHitboxDotSize, lc_hitbox_dot_size, 2, 1, 6, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Real hitbox dot radius in world units")
+MACRO_CONFIG_COL(LcHitboxColor, lc_hitbox_color, 0xFFFFFFFF, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_COLALPHA, "Real hitbox dot color")
+
+// Dynamic aim warmup
+MACRO_CONFIG_INT(LcWarmup, lc_warmup, 0, 0, 1, CFGFLAG_CLIENT, "Show the dynamic aim warmup overlay (toggle with the lc_warmup command)")
+MACRO_CONFIG_INT(LcWarmupMode, lc_warmup_mode, 0, 0, 4, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Warmup drill: 0 aim, 1 flicks, 2 movement, 3 dummy drag, 4 dummy save")
+MACRO_CONFIG_INT(LcWarmupCycle, lc_warmup_cycle, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Cycle through the available warmup drills after each task")
+MACRO_CONFIG_INT(LcWarmupRadius, lc_warmup_radius, 55, 12, 120, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Warmup target start radius in world units")
+MACRO_CONFIG_INT(LcWarmupLifetime, lc_warmup_lifetime, 1600, 400, 5000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Warmup target lifetime in milliseconds")
+MACRO_CONFIG_INT(LcWarmupMoving, lc_warmup_moving, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Let aim and flick targets drift across the screen")
+MACRO_CONFIG_INT(LcWarmupAdaptive, lc_warmup_adaptive, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Shrink warmup targets and shorten their lifetime as your streak grows")
+MACRO_CONFIG_INT(LcWarmupStats, lc_warmup_stats, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show warmup hits, streak and average reaction time")
+MACRO_CONFIG_COL(LcWarmupColor, lc_warmup_color, 0x4FC3F7FF, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_COLALPHA, "Warmup target color")
+
 // ALED predictor
 MACRO_CONFIG_INT(LcAledPredictor, lc_aled_predictor, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show ALED prediction ghosts and the valid hammer window")
 
