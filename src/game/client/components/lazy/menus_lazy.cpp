@@ -47,7 +47,10 @@ static void LazyInfoIconAt(CUIRect Icon, const char *pText, CUi *pUi, CGameClien
 
 	pUi->DoButtonLogic(pText, 0, &Icon, BUTTONFLAG_NONE);
 	const bool Hovered = pUi->HotItem() == pText;
-	const ColorRGBA Fill = Hovered ? ColorRGBA(0.36f, 0.55f, 0.88f, 0.95f) : ColorRGBA(0.18f, 0.20f, 0.27f, 0.90f);
+	const ColorRGBA Fill = Hovered ? LazyTheme::Mix(LazyTheme::AccentCyan(1.0f), LazyTheme::SurfaceRaised(0.95f), 0.35f) : LazyTheme::SurfaceRaised(0.94f);
+	CUIRect Border = Icon;
+	Border.Margin(-1.0f, &Border);
+	Border.Draw(Hovered ? LazyTheme::AccentCyan(0.72f) : LazyTheme::Border(0.52f), IGraphics::CORNER_ALL, Border.h / 2.0f);
 	Icon.Draw(Fill, IGraphics::CORNER_ALL, Icon.h / 2.0f);
 	pUi->DoLabel(&Icon, "i", 11.0f, TEXTALIGN_MC);
 
@@ -74,8 +77,16 @@ static void LazyInfoIconAfterText(CUIRect Row, float TextX, float FontSize, cons
 
 static void LazySectionTitle(CUIRect *pRect, const char *pTitle, CUi *pUi, CGameClient *pGameClient = nullptr, const char *pInfo = nullptr)
 {
-	CUIRect Label;
-	pRect->HSplitTop(LazyHeadlineHeight, &Label, pRect);
+	CUIRect Header, Label;
+	pRect->HSplitTop(LazyHeadlineHeight, &Header, pRect);
+	CUIRect Accent = Header;
+	Accent.w = 3.0f;
+	Accent.h = std::min(Header.h - 4.0f, 16.0f);
+	Accent.y = Header.y + (Header.h - Accent.h) / 2.0f;
+	LazyTheme::DrawAccentBar(Accent, 1.5f, 0.95f);
+	Label = Header;
+	Label.x += 10.0f;
+	Label.w -= 10.0f;
 	pUi->DoLabel(&Label, pTitle, LazyHeadlineSize, TEXTALIGN_ML);
 	if(pGameClient != nullptr && pInfo != nullptr)
 		LazyInfoIconAfterText(Label, Label.x, LazyHeadlineSize, pTitle, pInfo, pUi, pGameClient);
@@ -86,7 +97,7 @@ static void LazyInfoLabel(CUIRect *pRect, const char *pText, CUi *pUi, ITextRend
 {
 	CUIRect Label;
 	pRect->HSplitTop(16.0f, &Label, pRect);
-	pTextRender->TextColor(1.0f, 1.0f, 1.0f, 0.65f);
+	pTextRender->TextColor(LazyTheme::TextMuted(0.78f));
 	pUi->DoLabel(&Label, pText, 12.0f, TEXTALIGN_ML);
 	pTextRender->TextColor(pTextRender->DefaultTextColor());
 }
@@ -734,7 +745,7 @@ CUi::EPopupMenuFunctionResult CMenus::PopupAutoPassword(void *pContext, CUIRect 
 		CUIRect ColServer, ColUsername, ColPassword;
 		Header.VSplitLeft(Header.w * 0.38f, &ColServer, &Header);
 		Header.VSplitLeft(Header.w * 0.42f, &ColUsername, &ColPassword);
-		pMenus->TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.65f);
+		pMenus->TextRender()->TextColor(LazyTheme::TextMuted(0.82f));
 		pMenus->Ui()->DoLabel(&ColServer, Localize("Server"), 11.0f, TEXTALIGN_ML);
 		pMenus->Ui()->DoLabel(&ColUsername, Localize("Username"), 11.0f, TEXTALIGN_ML);
 		pMenus->Ui()->DoLabel(&ColPassword, Localize("Password"), 11.0f, TEXTALIGN_ML);
@@ -754,7 +765,7 @@ CUi::EPopupMenuFunctionResult CMenus::PopupAutoPassword(void *pContext, CUIRect 
 	{
 		CUIRect Empty;
 		Inner.HSplitTop(20.0f, &Empty, &Inner);
-		pMenus->TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.55f);
+		pMenus->TextRender()->TextColor(LazyTheme::TextMuted(0.72f));
 		pMenus->Ui()->DoLabel(&Empty, Localize("No servers yet. Press Add to create one."), 12.0f, TEXTALIGN_ML);
 		pMenus->TextRender()->TextColor(pMenus->TextRender()->DefaultTextColor());
 	}
@@ -770,9 +781,9 @@ CUi::EPopupMenuFunctionResult CMenus::PopupAutoPassword(void *pContext, CUIRect 
 		const bool Clicked = pMenus->Ui()->DoButtonLogic(&Entry, 0, &Row, BUTTONFLAG_LEFT);
 		const bool Hovered = pMenus->Ui()->HotItem() == &Entry;
 		if(i == pCtx->m_Selected)
-			Row.Draw(ColorRGBA(0.36f, 0.55f, 0.88f, 0.35f), IGraphics::CORNER_ALL, 2.0f);
+			Row.Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.94f), LazyTheme::AccentCyan(1.0f), 0.30f), IGraphics::CORNER_ALL, 3.0f);
 		else if(Hovered)
-			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_ALL, 2.0f);
+			Row.Draw(LazyTheme::Mix(LazyTheme::SurfaceHover(0.92f), LazyTheme::AccentCyan(1.0f), 0.12f), IGraphics::CORNER_ALL, 3.0f);
 
 		if(Clicked)
 		{

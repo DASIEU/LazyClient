@@ -30,10 +30,10 @@ struct CScrollRegionParams
 		m_ScrollUnit = 10.0f;
 		m_ClipBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 		m_ScrollbarBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
-		m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f);
-		m_SliderColor = ColorRGBA(0.8f, 0.8f, 0.8f, 1.0f);
-		m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
-		m_SliderColorGrabbed = ColorRGBA(0.9f, 0.9f, 0.9f, 1.0f);
+		m_RailBgColor = LazyTheme::SurfaceDeep(0.78f);
+		m_SliderColor = LazyTheme::Mix(LazyTheme::AccentCyan(0.88f), LazyTheme::SurfaceRaised(0.88f), 0.18f);
+		m_SliderColorHover = LazyTheme::AccentCyan(1.0f);
+		m_SliderColorGrabbed = LazyTheme::Mix(LazyTheme::AccentCyan(1.0f), LazyTheme::AccentViolet(1.0f), 0.35f);
 		m_ForceShowScrollbar = false;
 		m_ScrollHorizontal = false;
 	}

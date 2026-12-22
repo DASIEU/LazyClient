@@ -116,7 +116,7 @@ void CMenus::RenderEasyHost(CUIRect MainView)
 			s_aTailscale[0] = '\0';
 	}
 
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_ALL, 10.0f);
+	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_ALL, 0.96f);
 	MainView.Margin(20.0f, &MainView);
 
 	static CScrollRegion s_ScrollRegion;

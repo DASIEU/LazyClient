@@ -49,7 +49,7 @@ void CMenus::RenderGame(CUIRect MainView)
 	CUIRect Button, ButtonBars, ButtonBar, ButtonBar2;
 	bool ShowDDRaceButtons = MainView.w > 855.0f;
 	MainView.HSplitTop(45.0f + (g_Config.m_ClTouchControls ? 35.0f : 0.0f), &ButtonBars, &MainView);
-	ButtonBars.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	LazyTheme::DrawPanel(ButtonBars, 10.0f, IGraphics::CORNER_B, 0.96f);
 	ButtonBars.Margin(10.0f, &ButtonBars);
 	ButtonBars.HSplitTop(25.0f, &ButtonBar, &ButtonBars);
 	if(g_Config.m_ClTouchControls)
@@ -159,7 +159,7 @@ void CMenus::RenderGame(CUIRect MainView)
 		GameClient()->m_Tooltips.DoToolTip(&s_ParkSwitchButton, &ParkMain, ParkEnabled ? Localize("Select a server in the browser to park it while staying connected") : Localize("Enable parked connections first"));
 	}
 
-	const ColorRGBA ParkToggleColor = ParkEnabled ? ColorRGBA(0.2f, 0.8f, 0.25f, 0.6f) : ColorRGBA(0.9f, 0.2f, 0.2f, 0.6f);
+	const ColorRGBA ParkToggleColor = ParkEnabled ? LazyTheme::Success(0.72f) : LazyTheme::Danger(0.72f);
 	if(DoButton_Menu(&s_ParkToggleButton, "", 0, &ParkToggle, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_R, 5.0f, 0.0f, ParkToggleColor))
 	{
 		Client()->SetParkEnabled(!ParkEnabled);
@@ -533,11 +533,11 @@ void CMenus::PopupConfirmOpenWiki()
 void CMenus::RenderPlayers(CUIRect MainView)
 {
 	CUIRect Button, Button2, ButtonBar, PlayerList, Player;
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
 
 	// list background color
 	MainView.Margin(10.0f, &PlayerList);
-	PlayerList.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	LazyTheme::DrawPanelFlat(PlayerList, 10.0f, IGraphics::CORNER_ALL, 0.82f);
 	PlayerList.Margin(10.0f, &PlayerList);
 
 	// headline
@@ -597,7 +597,7 @@ void CMenus::RenderPlayers(CUIRect MainView)
 
 		CUIRect Row = Item.m_Rect;
 		if(Count % 2 == 1)
-			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 5.0f);
+			Row.Draw(LazyTheme::Mix(LazyTheme::Surface(0.86f), LazyTheme::HeaderTop(0.86f), 0.45f), IGraphics::CORNER_ALL, 5.0f);
 		Row.VSplitRight(s_ListBox.ScrollbarWidthMax() - s_ListBox.ScrollbarWidth(), &Row, nullptr);
 		Row.VSplitRight(300.0f, &Player, &Row);
 
@@ -622,7 +622,7 @@ void CMenus::RenderPlayers(CUIRect MainView)
 		Ui()->DoLabel(&Player, CurrentClient.m_aName, 14.0f, TEXTALIGN_ML);
 		Ui()->DoLabel(&Button, CurrentClient.m_aClan, 14.0f, TEXTALIGN_ML);
 
-		GameClient()->m_CountryFlags.Render(CurrentClient.m_Country, ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f),
+		GameClient()->m_CountryFlags.Render(CurrentClient.m_Country, LazyTheme::TextMuted(0.6f),
 			Button2.x, Button2.y + Button2.h / 2.0f - 0.75f * Button2.h / 2.0f, 1.5f * Button2.h, 0.75f * Button2.h);
 
 		// ignore chat button
@@ -672,12 +672,12 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 	const CServerInfo &CurrentServerInfo = Client()->ServerInfo();
 
 	CUIRect ServerInfo, GameInfo, Motd;
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
 	MainView.Margin(10.0f, &MainView);
 	MainView.HSplitMid(&ServerInfo, &Motd, 10.0f);
 	ServerInfo.VSplitMid(&ServerInfo, &GameInfo, 10.0f);
 
-	ServerInfo.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	LazyTheme::DrawPanelFlat(ServerInfo, 10.0f, IGraphics::CORNER_ALL, 0.86f);
 	ServerInfo.Margin(10.0f, &ServerInfo);
 
 	CUIRect Label;
@@ -765,7 +765,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 		}
 	}
 
-	GameInfo.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	LazyTheme::DrawPanelFlat(GameInfo, 10.0f, IGraphics::CORNER_ALL, 0.86f);
 	GameInfo.Margin(10.0f, &GameInfo);
 
 	GameInfo.HSplitTop(FontSizeTitle, &Label, &GameInfo);
@@ -855,7 +855,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 void CMenus::RenderServerInfoMotd(CUIRect Motd)
 {
 	const float MotdFontSize = 16.0f;
-	Motd.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	LazyTheme::DrawPanelFlat(Motd, 10.0f, IGraphics::CORNER_ALL, 0.86f);
 	Motd.Margin(10.0f, &Motd);
 
 	CUIRect MotdHeader;
@@ -1203,9 +1203,9 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	// render background
 	CUIRect Bottom, RconExtension, TabBar, Button;
 	MainView.HSplitTop(20.0f, &Bottom, &MainView);
-	Bottom.Draw(ms_ColorTabbarActive, IGraphics::CORNER_NONE, 0.0f);
+	Bottom.Draw(LazyTheme::Surface(0.94f), IGraphics::CORNER_NONE, 0.0f);
 	MainView.HSplitTop(20.0f, &TabBar, &MainView);
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
 	MainView.Margin(10.0f, &MainView);
 
 	if(Client()->RconAuthed())
@@ -1514,7 +1514,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 
 void CMenus::RenderInGameNetwork(CUIRect MainView)
 {
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
 
 	CUIRect TabBar, Button;
 	MainView.HSplitTop(24.0f, &TabBar, &MainView);
@@ -1719,7 +1719,7 @@ void CMenus::SortGhostlist()
 void CMenus::RenderGhost(CUIRect MainView)
 {
 	// render background
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
 
 	MainView.HSplitTop(10.0f, nullptr, &MainView);
 	MainView.HSplitBottom(5.0f, &MainView, nullptr);
@@ -1733,7 +1733,7 @@ void CMenus::RenderGhost(CUIRect MainView)
 	View.HSplitBottom(28.0f, &View, &Status);
 
 	// split of the scrollbar
-	Headers.Draw(ColorRGBA(1, 1, 1, 0.25f), IGraphics::CORNER_T, 5.0f);
+	LazyTheme::DrawHeader(Headers, IGraphics::CORNER_T, 5.0f, 0.96f);
 	Headers.VSplitRight(20.0f, &Headers, nullptr);
 
 	class CColumn
@@ -1791,7 +1791,7 @@ void CMenus::RenderGhost(CUIRect MainView)
 		}
 	}
 
-	View.Draw(ColorRGBA(0, 0, 0, 0.15f), 0, 0);
+	View.Draw(LazyTheme::Surface(0.78f), IGraphics::CORNER_B, 5.0f);
 
 	const int NumGhosts = m_vGhosts.size();
 	int NumFailed = 0;
@@ -1818,7 +1818,7 @@ void CMenus::RenderGhost(CUIRect MainView)
 			Color = color_cast<ColorRGBA>(ColorHSLA(0.33f, 1.0f, 0.75f));
 
 		if(pGhost->m_Failed)
-			Color = ColorRGBA(0.6f, 0.6f, 0.6f, 1.0f);
+			Color = LazyTheme::TextMuted(0.78f);
 
 		TextRender()->TextColor(Color.WithAlpha(pGhost->HasFile() ? 1.0f : 0.5f));
 
@@ -1869,7 +1869,7 @@ void CMenus::RenderGhost(CUIRect MainView)
 
 	s_SelectedIndex = s_ListBox.DoEnd();
 
-	Status.Draw(ColorRGBA(1, 1, 1, 0.25f), IGraphics::CORNER_B, 5.0f);
+	LazyTheme::DrawPanelFlat(Status, 5.0f, IGraphics::CORNER_B, 0.88f, true);
 	Status.Margin(5.0f, &Status);
 
 	CUIRect Button;

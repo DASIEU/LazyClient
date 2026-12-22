@@ -677,7 +677,7 @@ void CMenus::RenderSettingsTClientSettings(CUIRect MainView)
 		Section.x -= Padding * 0.5f;
 		Section.y -= Padding * 0.5f;
 		Section.y -= s_PrevScrollOffset - ScrollOffset;
-		Section.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+		LazyTheme::DrawPanelFlat(Section, 10.0f, IGraphics::CORNER_ALL, 0.82f);
 	}
 	s_PrevScrollOffset = ScrollOffset;
 	s_SectionBoxes.clear();
@@ -1673,7 +1673,7 @@ void CMenus::RenderSettingsTClientChatBinds(CUIRect MainView)
 		Section.x -= Padding * 0.5f;
 		Section.y -= Padding * 0.5f;
 		Section.y -= s_PrevScrollOffset - ScrollOffset;
-		Section.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+		LazyTheme::DrawPanelFlat(Section, 10.0f, IGraphics::CORNER_ALL, 0.82f);
 	}
 	s_PrevScrollOffset = ScrollOffset;
 	s_SectionBoxes.clear();
@@ -1910,7 +1910,7 @@ void CMenus::RenderSettingsTClientWarList(CUIRect MainView)
 	}
 	else
 	{
-		ButtonL.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), 15, 3.0f);
+		LazyTheme::DrawPill(ButtonL, false, false, 3.0f, 0.92f);
 		Ui()->ClipEnable(&ButtonL);
 		ButtonL.VMargin(2.0f, &ButtonL);
 		s_NameInput.Render(&ButtonL, 12.0f, TEXTALIGN_ML, false, -1.0f, 0.0f);
@@ -1924,7 +1924,7 @@ void CMenus::RenderSettingsTClientWarList(CUIRect MainView)
 		Ui()->DoEditBox(&s_ClanInput, &ButtonR, 12.0f);
 	else
 	{
-		ButtonR.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), 15, 3.0f);
+		LazyTheme::DrawPill(ButtonR, false, false, 3.0f, 0.92f);
 		Ui()->ClipEnable(&ButtonR);
 		ButtonR.VMargin(2.0f, &ButtonR);
 		s_ClanInput.Render(&ButtonR, 12.0f, TEXTALIGN_ML, false, -1.0f, 0.0f);
@@ -1982,8 +1982,7 @@ void CMenus::RenderSettingsTClientWarList(CUIRect MainView)
 	Column2.HSplitTop(HeadlineFontSize + MarginSmall, &Button, &Column2);
 	if(s_pSelectedType)
 	{
-		float Shade = 0.0f;
-		Button.Draw(ColorRGBA(Shade, Shade, Shade, 0.25f), 15, 3.0f);
+		LazyTheme::DrawPanelFlat(Button, 3.0f, 15, 0.88f, true);
 		TextRender()->TextColor(s_pSelectedType->m_Color);
 		Ui()->DoLabel(&Button, s_pSelectedType->m_aWarName, HeadlineFontSize, TEXTALIGN_MC);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
@@ -2312,7 +2311,7 @@ void CMenus::RenderSettingsTClientStatusBar(CUIRect MainView)
 	}
 
 	// color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcStatusBarColor)).WithAlpha(0.5f)
-	StatusBar.Draw(ColorRGBA(0, 0, 0, 0.5f), IGraphics::CORNER_ALL, 5.0f);
+	LazyTheme::DrawPanelFlat(StatusBar, 5.0f, IGraphics::CORNER_ALL, 0.84f);
 	int ItemCount = GameClient()->m_StatusBar.m_StatusBarItems.size();
 	float AvailableWidth = StatusBar.w;
 	// AvailableWidth -= (ItemCount - 1) * MarginSmall;
@@ -3348,7 +3347,7 @@ void CMenus::RenderSettingsTClientProfiles(CUIRect MainView)
 		MainView.HSplitTop(4.0f, nullptr, &MainView);
 		CUIRect ListPanel;
 		MainView.HSplitTop(100.0f, &ListPanel, &MainView);
-		ListPanel.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 5.0f);
+		LazyTheme::DrawPanelFlat(ListPanel, 5.0f, IGraphics::CORNER_ALL, 0.80f);
 		ListPanel.Margin(4.0f, &ListPanel);
 		if(s_vProfiles.empty())
 		{
@@ -3377,7 +3376,7 @@ void CMenus::RenderSettingsTClientProfiles(CUIRect MainView)
 		MainView.HSplitTop(4.0f, nullptr, &MainView);
 		CUIRect Panel;
 		MainView.HSplitTop(284.0f, &Panel, &MainView);
-		Panel.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 5.0f);
+		LazyTheme::DrawPanelFlat(Panel, 5.0f, IGraphics::CORNER_ALL, 0.80f);
 		Panel.Margin(8.0f, &Panel);
 
 		CUIRect Left, Right;
@@ -3487,7 +3486,7 @@ void CMenus::RenderSettingsTClientProfiles(CUIRect MainView)
 		MainView.HSplitTop(4.0f, nullptr, &MainView);
 		CUIRect PickerPanel;
 		MainView.HSplitTop(140.0f, &PickerPanel, &MainView);
-		PickerPanel.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 5.0f);
+		LazyTheme::DrawPanelFlat(PickerPanel, 5.0f, IGraphics::CORNER_ALL, 0.80f);
 		PickerPanel.Margin(8.0f, &PickerPanel);
 
 		CUIRect HeaderRow;
@@ -3901,8 +3900,8 @@ void CMenus::RenderSettingsTClientConfigs(CUIRect MainView)
 			continue;
 
 		const bool Modified = !IsEffectiveDefaultVar(pVar);
-		const ColorRGBA BgModified = ColorRGBA(1.0f, 0.8f, 0.0f, 0.15f);
-		const ColorRGBA BgNormal = ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f);
+		const ColorRGBA BgModified = LazyTheme::Mix(LazyTheme::Surface(0.84f), LazyTheme::Warning(1.0f), 0.16f);
+		const ColorRGBA BgNormal = LazyTheme::Surface(0.82f);
 		RowItem.Draw(Modified ? BgModified : BgNormal, IGraphics::CORNER_ALL, 6.0f);
 
 		CUIRect RowContent;

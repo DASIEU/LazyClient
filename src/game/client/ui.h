@@ -6,6 +6,8 @@
 #include "lineinput.h"
 #include "ui_rect.h"
 
+#include <game/client/components/lazy/lazy_theme.h>
+
 #include <engine/input.h>
 #include <engine/textrender.h>
 
@@ -113,10 +115,10 @@ public:
 	ColorRGBA GetColor(bool Active, bool Hovered) const override
 	{
 		if(Active)
-			return ColorRGBA(0.15f, 0.15f, 0.15f, 0.25f);
+			return LazyTheme::Mix(LazyTheme::SurfaceDeep(0.96f), LazyTheme::AccentViolet(1.0f), 0.18f);
 		else if(Hovered)
-			return ColorRGBA(0.5f, 0.5f, 0.5f, 0.25f);
-		return ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f);
+			return LazyTheme::Mix(LazyTheme::SurfaceHover(0.96f), LazyTheme::AccentCyan(1.0f), 0.16f);
+		return LazyTheme::SurfaceRaised(0.92f);
 	}
 };
 class CLightButtonColorFunction : public IButtonColorFunction
@@ -125,10 +127,10 @@ public:
 	ColorRGBA GetColor(bool Active, bool Hovered) const override
 	{
 		if(Active)
-			return ColorRGBA(1.0f, 1.0f, 1.0f, 0.4f);
+			return LazyTheme::Mix(LazyTheme::SurfaceRaised(0.98f), LazyTheme::AccentCyan(1.0f), 0.16f);
 		else if(Hovered)
-			return ColorRGBA(1.0f, 1.0f, 1.0f, 0.6f);
-		return ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f);
+			return LazyTheme::Mix(LazyTheme::SurfaceRaised(0.96f), LazyTheme::AccentCyan(1.0f), 0.08f);
+		return LazyTheme::Surface(0.94f);
 	}
 };
 class CScrollBarColorFunction : public IButtonColorFunction
@@ -137,10 +139,10 @@ public:
 	ColorRGBA GetColor(bool Active, bool Hovered) const override
 	{
 		if(Active)
-			return ColorRGBA(0.9f, 0.9f, 0.9f, 1.0f);
+			return LazyTheme::Mix(LazyTheme::AccentCyan(1.0f), LazyTheme::AccentViolet(1.0f), 0.35f);
 		else if(Hovered)
-			return ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
-		return ColorRGBA(0.8f, 0.8f, 0.8f, 1.0f);
+			return LazyTheme::AccentCyan(1.0f);
+		return LazyTheme::Mix(LazyTheme::AccentCyan(0.88f), LazyTheme::SurfaceRaised(0.88f), 0.18f);
 	}
 };
 
@@ -246,7 +248,7 @@ struct SMenuButtonProperties
 	int m_Corners = IGraphics::CORNER_ALL;
 	float m_Rounding = 5.0f;
 	float m_FontFactor = 0.0f;
-	ColorRGBA m_Color = ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f);
+	ColorRGBA m_Color = ColorRGBA(0.075f, 0.105f, 0.165f, 0.94f);
 	unsigned m_Flags = BUTTONFLAG_LEFT;
 };
 
@@ -276,7 +278,7 @@ struct SValueSelectorProperties
 	float m_Scale = 1.0f;
 	bool m_IsHex = false;
 	int m_HexPrefix = 6;
-	ColorRGBA m_Color = ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f);
+	ColorRGBA m_Color = LazyTheme::Surface(0.96f);
 };
 
 struct SProgressSpinnerProperties
@@ -296,8 +298,8 @@ struct SPopupMenuId
 struct SPopupMenuProperties
 {
 	int m_Corners = IGraphics::CORNER_ALL;
-	ColorRGBA m_BorderColor = ColorRGBA(0.5f, 0.5f, 0.5f, 0.75f);
-	ColorRGBA m_BackgroundColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.75f);
+	ColorRGBA m_BorderColor = LazyTheme::Border(0.62f);
+	ColorRGBA m_BackgroundColor = LazyTheme::SurfaceDeep(0.96f);
 };
 
 /**
