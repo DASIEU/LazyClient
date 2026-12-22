@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace
 {
@@ -23,9 +24,10 @@ namespace
 		DEATH,
 	};
 
-	EFreezeTile FreezeTileAt(const CCollision *pCollision, vec2 Pos)
+	EFreezeTile FreezeTileAtIndex(const CCollision *pCollision, int Index)
 	{
-		const int Index = pCollision->GetPureMapIndex(Pos);
+		if(Index < 0)
+			return EFreezeTile::NONE;
 		const int aTiles[] = {
 			pCollision->GetTileIndex(Index),
 			pCollision->GetFrontTileIndex(Index),
@@ -44,6 +46,14 @@ namespace
 				Result = EFreezeTile::NORMAL;
 		}
 		return Result;
+	}
+
+	EFreezeTile FreezeTileAt(const CCollision *pCollision, vec2 Pos)
+	{
+		// Match the server's tile lookup in CCollision::GetMapIndex, which uses
+		// integer truncation. GetPureMapIndex rounds instead, which makes the
+		// tee appear outside a freeze tile up to half a unit too early.
+		return FreezeTileAtIndex(pCollision, pCollision->GetMapIndex(Pos));
 	}
 
 	bool TouchesDeath(const CCollision *pCollision, vec2 Pos)
@@ -181,6 +191,7 @@ bool CAledPredictor::PredictForTarget(int TargetId, int HitterId, SPrediction *p
 	Sim.SetHookedPlayer(-1);
 
 	const int FreezeTicks = std::max(1, g_Config.m_SvFreezeDelay) * SERVER_TICK_SPEED;
+	int SimFreezeStart = StartedFrozen ? Target.m_FreezeStart : NowTick;
 	int SimFreezeEnd = StartedFrozen ? Target.m_FreezeEnd : (StartTile == EFreezeTile::NORMAL ? NowTick + FreezeTicks : NowTick);
 	bool InFreeze = StartTile == EFreezeTile::NORMAL;
 	bool LeftFreeze = false;
@@ -189,24 +200,53 @@ bool CAledPredictor::PredictForTarget(int TargetId, int HitterId, SPrediction *p
 	const int MaxTicks = 3 * SERVER_TICK_SPEED;
 	for(int Tick = 1; Tick <= MaxTicks; ++Tick)
 	{
+		const vec2 PrevPos = Sim.m_Pos;
 		Sim.Tick(true, false);
 		Sim.Move();
 
 		const int AbsTick = NowTick + Tick;
-		const EFreezeTile Tile = FreezeTileAt(Collision(), Sim.m_Pos);
-		if(Tile == EFreezeTile::DEATH || Tile == EFreezeTile::DEEP || Tile == EFreezeTile::LIVE)
+		const int EndpointIndex = Collision()->GetMapIndex(Sim.m_Pos);
+		const EFreezeTile Tile = FreezeTileAtIndex(Collision(), EndpointIndex);
+
+		// The server handles every tile index crossed by the tee's center path
+		// (anti-skip tiles), not just the tile at the final position. Fast
+		// throws can skip over a whole freeze tile in one tick, so check the
+		// same interpolated indices here.
+		bool CrossedFreeze = false;
+		bool Fatal = Tile == EFreezeTile::DEATH || Tile == EFreezeTile::DEEP || Tile == EFreezeTile::LIVE;
+		if(!Fatal)
+		{
+			const std::vector<int> vIndices = Collision()->GetMapIndices(PrevPos, Sim.m_Pos);
+			for(const int Index : vIndices)
+			{
+				const EFreezeTile Crossed = FreezeTileAtIndex(Collision(), Index);
+				if(Crossed == EFreezeTile::DEATH || Crossed == EFreezeTile::DEEP || Crossed == EFreezeTile::LIVE)
+				{
+					Fatal = true;
+					break;
+				}
+				if(Crossed == EFreezeTile::NORMAL)
+					CrossedFreeze = true;
+			}
+		}
+		if(Fatal || TouchesDeath(Collision(), Sim.m_Pos))
 			break;
-		if(TouchesDeath(Collision(), Sim.m_Pos))
-			break;
+
+		if(CrossedFreeze || Tile == EFreezeTile::NORMAL)
+		{
+			// Entering normal freeze starts (or refreshes) the freeze timer.
+			// The server only restarts the timer when the tee is not already
+			// frozen or the previous freeze started more than a second ago.
+			if(AbsTick >= SimFreezeEnd || SimFreezeStart < AbsTick - SERVER_TICK_SPEED)
+			{
+				SimFreezeStart = AbsTick;
+				SimFreezeEnd = AbsTick + FreezeTicks;
+			}
+		}
 
 		if(Tile == EFreezeTile::NORMAL)
 		{
-			if(!InFreeze)
-			{
-				InFreeze = true;
-				// Entering normal freeze starts (or refreshes) the freeze timer.
-				SimFreezeEnd = std::max(SimFreezeEnd, AbsTick + FreezeTicks);
-			}
+			InFreeze = true;
 			if(LeftFreeze)
 				break; // re-entering freeze ends the usable window
 			continue;

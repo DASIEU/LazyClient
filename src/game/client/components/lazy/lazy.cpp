@@ -4541,6 +4541,9 @@ void CLazyClient::ResetWarmupTarget()
 
 void CLazyClient::RenderWarmup()
 {
+	// Hidden for now: keep the implementation dormant while the UI and overlay
+	// are disabled.
+	return;
 	const bool Visible = g_Config.m_LcWarmup != 0 && Client()->State() == IClient::STATE_ONLINE &&
 		!GameClient()->m_Menus.IsActive() && !GameClient()->m_Scoreboard.IsActive() &&
 		!GameClient()->m_Chat.IsActive() && !GameClient()->m_GameConsole.IsActive();
@@ -4823,23 +4826,34 @@ void CLazyClient::RenderHitboxes()
 		GameClient()->m_Snap.m_SpecInfo.m_Active)
 		return;
 
+	// Draw your tee's real 28x28 hitbox at its predicted world position so it
+	// line up exactly with freeze tiles and other map geometry. The box has a
+	// fixed size; only the center dot radius and color are configurable.
 	const int ActiveClientId = GameClient()->m_aLocalIds[std::clamp(g_Config.m_ClDummy, 0, NUM_DUMMIES - 1)];
 	if(ActiveClientId < 0 || ActiveClientId >= MAX_CLIENTS)
 		return;
 	if(!GameClient()->m_aClients[ActiveClientId].m_Active)
 		return;
+	const vec2 Pos = GameClient()->m_aClients[ActiveClientId].m_Predicted.m_Pos;
 
-	// Draw the dot in screen space at the view center, like BestClient's static
-	// real-hitbox dot: it never jumps around with the tee's render position and
-	// stays smooth because the camera is already interpolated.
 	const CScreenRect OldScreen = Graphics()->GetScreen();
-	const vec2 Center = GameClient()->m_Camera.m_Center;
-	const vec2 Pos = Center;
-	Graphics()->MapScreen(Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom));
+	Graphics()->MapScreen(Graphics()->MapScreenToWorld(Pos.x, Pos.y, 100.0f, 100.0f, 100.0f, 0.0f, 0.0f, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom));
 	Graphics()->TextureClear();
 	Graphics()->BlendNormal();
+
+	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_LcHitboxColor, true));
+	const float Half = CCharacterCore::PhysicalSize() / 2.0f;
+	const float Thickness = 1.5f;
+
 	Graphics()->QuadsBegin();
-	Graphics()->SetColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_LcHitboxColor, true)));
+	Graphics()->DrawRect(Pos.x - Half, Pos.y - Half, Half * 2.0f, Half * 2.0f, Color.WithAlpha(Color.a * 0.22f), IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->SetColor(Color);
+	// Fixed 28x28 hitbox outline, drawn as four thin quads.
+	Graphics()->DrawRect(Pos.x - Half - Thickness, Pos.y - Half - Thickness, Half * 2.0f + Thickness * 2.0f, Thickness, Color, IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->DrawRect(Pos.x - Half - Thickness, Pos.y + Half, Half * 2.0f + Thickness * 2.0f, Thickness, Color, IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->DrawRect(Pos.x - Half - Thickness, Pos.y - Half, Thickness, Half * 2.0f, Color, IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->DrawRect(Pos.x + Half, Pos.y - Half, Thickness, Half * 2.0f, Color, IGraphics::CORNER_NONE, 0.0f);
+	Graphics()->SetColor(Color);
 	Graphics()->DrawCircle(Pos.x, Pos.y, (float)g_Config.m_LcHitboxDotSize, 12);
 	Graphics()->QuadsEnd();
 	Graphics()->MapScreen(OldScreen);

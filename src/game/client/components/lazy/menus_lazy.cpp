@@ -362,47 +362,6 @@ void CMenus::RenderSettingsLazyGame(CUIRect MainView)
 			GameClient()->m_Lazy.BindGunKey();
 	}
 
-	// ---------------------------------------------------------------- Dynamic warmup
-	Left.HSplitTop(LazyMargin * 1.5f, nullptr, &Left);
-	LazySectionTitle(&Left, Localize("Dynamic Warmup"), Ui(), GameClient(), Localize("A set of adaptive drills: click targets, flick to short-lived targets, move your tee into pads, hook the dummy into a ring, or pull the dummy out of a shrinking danger ring. Targets shrink and timers shorten as your streak grows, then relax after a miss. Bind lc_warmup to a key to start or stop it during play. Clicking still fires your weapon, so use it in warmup or on a private server."));
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmup, Localize("Enable warmup"), &g_Config.m_LcWarmup, &Left, LazyLineSize);
-	Left.HSplitTop(LazyLineSize, &Button, &Left);
-	static CButtonContainer s_WarmupHostButton;
-	if(DoButton_Menu(&s_WarmupHostButton, GameClient()->m_LocalServer.IsServerRunning() ? Localize("Re-host warmup map") : Localize("Host warmup map"), 0, &Button))
-		GameClient()->m_Lazy.HostWarmupMap();
-	static CLineInput s_WarmupMapInput(g_Config.m_LcWarmupMap, sizeof(g_Config.m_LcWarmupMap));
-	DoEditBoxWithLabel(&s_WarmupMapInput, &Button, Localize("Warmup map"), "LazyWarmup", g_Config.m_LcWarmupMap, sizeof(g_Config.m_LcWarmupMap));
-	LazyInfoLabel(&Left, Localize("lc_warmup_host starts a local server with this map and connects you. Put the map in data/maps or your downloaded maps folder. The drills continue to work as an overlay on any server, and map-aware mechanics can be added on top of this map."), Ui(), TextRender());
-	if(g_Config.m_LcWarmup)
-	{
-		Left.HSplitTop(LazyLineSize, &Tabs, &Left);
-		static const char *s_apWarmupDrills[] = {"Aim", "Flicks", "Movement", "Drag", "Save"};
-		static CButtonContainer s_aWarmupDrillButtons[5] = {};
-		const float DrillWidth = Tabs.w / 5.0f;
-		for(int Drill = 0; Drill < 5; ++Drill)
-		{
-			CUIRect DrillTab;
-			Tabs.VSplitLeft(DrillWidth, &DrillTab, &Tabs);
-			const int Corners = Drill == 0 ? IGraphics::CORNER_L : Drill == 4 ? IGraphics::CORNER_R :
-											  IGraphics::CORNER_NONE;
-			if(DoButton_MenuTab(&s_aWarmupDrillButtons[Drill], Localize(s_apWarmupDrills[Drill]), g_Config.m_LcWarmupMode == Drill, &DrillTab, Corners, nullptr, nullptr, nullptr, nullptr, 4.0f))
-				g_Config.m_LcWarmupMode = Drill;
-		}
-		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupCycle, Localize("Cycle drills automatically"), &g_Config.m_LcWarmupCycle, &Left, LazyLineSize);
-		Left.HSplitTop(LazyLineSize, &Button, &Left);
-		Ui()->DoScrollbarOption(&g_Config.m_LcWarmupRadius, &g_Config.m_LcWarmupRadius, &Button, Localize("Target radius"), 12, 120, &CUi::ms_LinearScrollbarScale, 0, " units");
-		Left.HSplitTop(LazyLineSize, &Button, &Left);
-		Ui()->DoScrollbarOption(&g_Config.m_LcWarmupLifetime, &g_Config.m_LcWarmupLifetime, &Button, Localize("Target lifetime"), 400, 5000, &CUi::ms_LinearScrollbarScale, 0, " ms");
-		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupMoving, Localize("Moving aim/flick targets"), &g_Config.m_LcWarmupMoving, &Left, LazyLineSize);
-		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupAdaptive, Localize("Adaptive difficulty"), &g_Config.m_LcWarmupAdaptive, &Left, LazyLineSize);
-		DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcWarmupStats, Localize("Show drill stats"), &g_Config.m_LcWarmupStats, &Left, LazyLineSize);
-		static CButtonContainer s_WarmupColorReset;
-		DoLine_ColorPicker(&s_WarmupColorReset, LazyLineSize, 14.0f, 0.0f, &Left, Localize("Target color"), &g_Config.m_LcWarmupColor, color_cast<ColorRGBA>(ColorHSLA(0x4FC3F7FF, true)), true, nullptr, true);
-		LazyInfoLabel(&Left, Localize("Drag and Save need a connected dummy. The dummy is whichever local tee you are not controlling."), Ui(), TextRender());
-	}
-	static CButtonContainer s_WarmupReaderButton, s_WarmupClearButton;
-	DoLine_KeyReader(Left, s_WarmupReaderButton, s_WarmupClearButton, Localize("Warmup toggle key"), "lc_warmup");
-
 	// ---------------------------------------------------------------- Right column
 	LazySectionTitle(&Right, Localize("Antiping"), Ui(), GameClient(), g_Config.m_LcAntipingMode == 2 ? Localize("Turns antiping on when ping is at or above this value, and off when it is below.") : nullptr);
 
@@ -555,12 +514,12 @@ void CMenus::RenderSettingsLazyVisuals(CUIRect MainView)
 	CScrollRegionParams ScrollParams;
 	LazyBeginScroll(&MainView, &s_ScrollRegion, &ScrollParams);
 
-	LazySectionTitle(&MainView, Localize("Real Hitbox"), Ui(), GameClient(), Localize("Draws a small static dot at the center of the view, which is where your active tee's hitbox is centered with the default camera. It stays smooth instead of following the tee's per-frame render position, like BestClient's real-hitbox dot."));
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcHitboxDot, Localize("Show real hitbox dot"), &g_Config.m_LcHitboxDot, &MainView, LazyLineSize);
+	LazySectionTitle(&MainView, Localize("Real Hitbox"), Ui(), GameClient(), Localize("Draws your tee's fixed 28x28 hitbox at its real predicted position so you can line it up against freeze tiles and other map geometry. The dot marks the exact center of the hitbox."));
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_LcHitboxDot, Localize("Show real tee hitbox"), &g_Config.m_LcHitboxDot, &MainView, LazyLineSize);
 	if(g_Config.m_LcHitboxDot)
 	{
 		MainView.HSplitTop(LazyLineSize, &Button, &MainView);
-		Ui()->DoScrollbarOption(&g_Config.m_LcHitboxDotSize, &g_Config.m_LcHitboxDotSize, &Button, Localize("Dot radius"), 1, 6, &CUi::ms_LinearScrollbarScale, 0, " units");
+		Ui()->DoScrollbarOption(&g_Config.m_LcHitboxDotSize, &g_Config.m_LcHitboxDotSize, &Button, Localize("Center dot radius"), 1, 6, &CUi::ms_LinearScrollbarScale, 0, " units");
 		static CButtonContainer s_HitboxColorReset;
 		DoLine_ColorPicker(&s_HitboxColorReset, LazyLineSize, 14.0f, 0.0f, &MainView, Localize("Real hitbox color"), &g_Config.m_LcHitboxColor, color_cast<ColorRGBA>(ColorHSLA(0xFFFFFFFF, true)), true, nullptr, true);
 	}

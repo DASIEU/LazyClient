@@ -8,6 +8,7 @@
 #include <base/color.h>
 #include <base/dbg.h>
 #include <base/math.h>
+#include <base/secure.h>
 #include <base/str.h>
 #include <base/time.h>
 
@@ -1230,15 +1231,19 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	Bottom.HMargin(5.0f, &Bottom);
 	Bottom.HSplitTop(5.0f, nullptr, &Bottom);
 
-	// Vote filters (difficulty and map length), right-aligned above the vote list.
+	// Vote filters (difficulty and map length) and random map picker,
+	// right-aligned above the vote list.
+	bool ScrollToRandomMap = false;
 	if(s_ControlPage == EServerControlTab::SETTINGS)
 	{
-		CUIRect FilterRow, FilterStars, FilterLength;
+		CUIRect FilterRow, FilterStars, FilterLength, FilterRandom;
 		MainView.HSplitTop(25.0f, &FilterRow, &MainView);
 		FilterRow.VSplitRight(5.0f, &FilterRow, nullptr);
 		FilterRow.VSplitRight(78.0f, &FilterRow, &FilterLength);
 		FilterRow.VSplitRight(5.0f, &FilterRow, nullptr);
 		FilterRow.VSplitRight(78.0f, &FilterRow, &FilterStars);
+		FilterRow.VSplitRight(5.0f, &FilterRow, nullptr);
+		FilterRow.VSplitRight(110.0f, &FilterRow, &FilterRandom);
 
 		const int StarMask = g_Config.m_LcVoteFilterStars & 0x1f;
 		int StarCount = 0;
@@ -1317,6 +1322,30 @@ void CMenus::RenderServerControl(CUIRect MainView)
 		}
 		GameClient()->m_Tooltips.DoToolTip(&s_VoteFilterLengthButton, &FilterLength,
 			Localize("Choose the exact map lengths to show. No selection shows every map."));
+
+		static CButtonContainer s_VoteRandomMapButton;
+		if(DoButton_Menu(&s_VoteRandomMapButton, Localize("Random map"), 0, &FilterRandom))
+		{
+			// Pick from the options that are currently visible under both the
+			// quick search box and the star/length filters.
+			std::vector<int> vMatching;
+			int OptionIndex = 0;
+			for(const CVoteOptionClient *pOption = GameClient()->m_Voting.FirstOption(); pOption; pOption = pOption->m_pNext, OptionIndex++)
+			{
+				if(!m_FilterInput.IsEmpty() && !str_utf8_find_nocase(pOption->m_aDescription, m_FilterInput.GetString()))
+					continue;
+				if(!VoteOptionMatchesFilter(pOption->m_aDescription))
+					continue;
+				vMatching.push_back(OptionIndex);
+			}
+			if(!vMatching.empty())
+			{
+				m_CallvoteSelectedOption = vMatching[secure_rand_below((int)vMatching.size())];
+				ScrollToRandomMap = true;
+			}
+		}
+		GameClient()->m_Tooltips.DoToolTip(&s_VoteRandomMapButton, &FilterRandom,
+			Localize("Pick a random map from the current filtered vote list."));
 	}
 
 	// render quick search
@@ -1335,7 +1364,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	// vote menu
 	bool Call = false;
 	if(s_ControlPage == EServerControlTab::SETTINGS)
-		Call = RenderServerControlServer(MainView, Searching);
+		Call = RenderServerControlServer(MainView, Searching || ScrollToRandomMap);
 	else if(s_ControlPage == EServerControlTab::KICKVOTE)
 		Call = RenderServerControlKick(MainView, false, Searching);
 	else if(s_ControlPage == EServerControlTab::SPECVOTE)
