@@ -58,6 +58,9 @@ void CHud::ResetHudContainers()
 	TextRender()->DeleteTextContainer(m_FPSTextContainerIndex);
 	TextRender()->DeleteTextContainer(m_DDRaceEffectsTextContainerIndex);
 	TextRender()->DeleteTextContainer(m_PlayerAngleTextContainerIndex);
+	m_FrozenText.Reset(TextRender());
+	m_LastNotifyText.Reset(TextRender());
+	m_LocalTimeText.Reset(TextRender());
 	m_PlayerPrevAngle = -INFINITY;
 	for(int i = 0; i < 2; i++)
 	{
@@ -71,6 +74,13 @@ void CHud::ResetHudContainers()
 void CHud::OnWindowResize()
 {
 	ResetHudContainers();
+}
+
+void CHud::OnShutdown()
+{
+	m_FrozenText.Reset(TextRender());
+	m_LastNotifyText.Reset(TextRender());
+	m_LocalTimeText.Reset(TextRender());
 }
 
 void CHud::OnReset()
@@ -675,12 +685,13 @@ void CHud::RenderLastNotify()
 	GetFrozenTeamInfo(NumInTeam, NumFrozen, LocalTeamID);
 	if(NumInTeam > 1 && NumInTeam - NumFrozen == 1)
 	{
-		TextRender()->TextColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcNotifyWhenLastColor)));
+		const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcNotifyWhenLastColor));
 		float FontSize = g_Config.m_TcNotifyWhenLastSize;
 		float XPos = std::clamp((g_Config.m_TcNotifyWhenLastX / 100.0f) * m_Width, 1.0f, m_Width - FontSize);
 		float YPos = std::clamp((g_Config.m_TcNotifyWhenLastY / 100.0f) * m_Height, 1.0f, m_Height - FontSize);
 
-		TextRender()->Text(XPos, YPos, FontSize, g_Config.m_TcNotifyWhenLastText, -1.0f);
+		m_LastNotifyText.Update(TextRender(), g_Config.m_TcNotifyWhenLastText, FontSize);
+		m_LastNotifyText.Render(TextRender(), vec2(XPos, YPos), Color);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 }
@@ -697,7 +708,8 @@ void CHud::RenderFrozenText()
 		str_format(aBuf, sizeof(aBuf), "%d / %d", NumInTeam - NumFrozen, NumInTeam);
 	else if(g_Config.m_TcShowFrozenText == 2)
 		str_format(aBuf, sizeof(aBuf), "%d / %d", NumFrozen, NumInTeam);
-	TextRender()->Text(m_Width / 2.0f - TextRender()->TextWidth(10.0f, aBuf) / 2.0f, 12.0f, 10.0f, aBuf);
+	m_FrozenText.Update(TextRender(), aBuf, 10.0f);
+	m_FrozenText.Render(TextRender(), vec2(m_Width / 2.0f - m_FrozenText.Width() / 2.0f, 12.0f), TextRender()->GetTextColor());
 }
 
 void CHud::RenderFrozenTeeHud()
@@ -1945,10 +1957,11 @@ void CHud::RenderLocalTime(float x)
 
 	char aTimeStr[16];
 	str_timestamp_format(aTimeStr, sizeof(aTimeStr), Seconds ? "%H:%M.%S" : "%H:%M");
-	const float Width = std::round(TextRender()->TextBoundingBox(5.0f, aTimeStr).m_W);
+	m_LocalTimeText.Update(TextRender(), aTimeStr, 5.0f);
+	const float Width = std::round(m_LocalTimeText.Width());
 
 	Graphics()->DrawRect(x - (Width + 15.0f), 0.0f, Width + 10.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
-	TextRender()->Text(x - (Width + 10.0f), (12.5f - 5.f) / 2.f, 5.0f, aTimeStr, -1.0f);
+	m_LocalTimeText.Render(TextRender(), vec2(x - (Width + 10.0f), (12.5f - 5.f) / 2.f), TextRender()->GetTextColor());
 
 	// Graphics()->DrawRect(x - 30.0f, 0.0f, 25.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
 	// TextRender()->Text(x - 25.0f, (12.5f - 5.f) / 2.f, 5.0f, aTimeStr, -1.0f);

@@ -38,6 +38,52 @@ int CStatusBar::GetDigitsIndex(const int Value, const int Max)
 
 	return DigitsIndex;
 }
+
+void CStatusBar::UpdateCachedWidths()
+{
+	const int ClockFlags = (g_Config.m_TcStatusBar12HourClock ? 1 : 0) | (g_Config.m_TcStatusBarLocalTimeSeconds ? 2 : 0);
+	if(m_CachedWidthFontSize == m_FontSize && m_CachedClockFlags == ClockFlags)
+		return;
+	m_CachedWidthFontSize = m_FontSize;
+	m_CachedClockFlags = ClockFlags;
+
+	ITextRender *pTextRender = TextRender();
+	m_AngleBaseWidth = pTextRender->TextWidth(m_FontSize, "000.00");
+	m_PingBaseWidth = pTextRender->TextWidth(m_FontSize, "0000");
+	m_PredictionBaseWidth = pTextRender->TextWidth(m_FontSize, "0000");
+	m_PositionBaseWidth = pTextRender->TextWidth(m_FontSize, "-0000.00, -0000.00");
+	m_VelocityBaseWidth = pTextRender->TextWidth(m_FontSize, "+00.00, +00.00");
+	m_ZoomBaseWidth = pTextRender->TextWidth(m_FontSize, "00.00");
+	m_FPSBaseWidth = pTextRender->TextWidth(m_FontSize, "00000");
+	m_aLocalTimeBaseWidth[0] = pTextRender->TextWidth(m_FontSize, "00:00");
+	m_aLocalTimeBaseWidth[1] = pTextRender->TextWidth(m_FontSize, "00:00 XX");
+	m_aLocalTimeBaseWidth[2] = pTextRender->TextWidth(m_FontSize, "00:00:00");
+	m_aLocalTimeBaseWidth[3] = pTextRender->TextWidth(m_FontSize, "00:00:00 XX");
+}
+
+void CStatusBar::ResetTexts()
+{
+	for(auto &Text : m_aItemText)
+		Text.Reset(TextRender());
+	for(auto &Text : m_aLabelText)
+		Text.Reset(TextRender());
+	m_CachedWidthFontSize = -1.0f;
+	m_CachedClockFlags = -1;
+	m_CachedLabelFontSize = -1.0f;
+}
+
+void CStatusBar::RenderCachedText(const char *pText, bool Label)
+{
+	if(m_CurrentItemIndex < 0 || m_CurrentItemIndex >= STATUSBAR_MAX_SIZE)
+	{
+		TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, pText);
+		return;
+	}
+	CCachedText &Cached = Label ? m_aLabelText[m_CurrentItemIndex] : m_aItemText[m_CurrentItemIndex];
+	const ColorRGBA Color = TextRender()->GetTextColor();
+	Cached.Update(TextRender(), pText, m_FontSize);
+	Cached.Render(TextRender(), vec2(m_CursorX, m_CursorY), Color);
+}
 float CStatusBar::GetDurationWidth(int Duration)
 {
 	static float s_FontSize = 0.0f;
@@ -62,7 +108,8 @@ float CStatusBar::AngleWidth()
 	if(GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW)
 		return 0.0f;
 
-	return TextRender()->TextWidth(m_FontSize, "000.00");
+	UpdateCachedWidths();
+	return m_AngleBaseWidth;
 }
 void CStatusBar::AngleRender()
 {
@@ -79,7 +126,7 @@ void CStatusBar::AngleRender()
 		Angle += 2.0f * pi;
 	char aBuf[32];
 	str_format(aBuf, sizeof(aBuf), "%.2f", Angle * 180.0f / pi);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 }
 
 float CStatusBar::PingWidth()
@@ -87,32 +134,34 @@ float CStatusBar::PingWidth()
 	if(!GameClient()->m_Snap.m_apPlayerInfos[m_PlayerId])
 		return 0.0f;
 
-	return TextRender()->TextWidth(m_FontSize, "0000");
+	UpdateCachedWidths();
+	return m_PingBaseWidth;
 }
 void CStatusBar::PingRender()
 {
 	const CNetObj_PlayerInfo *pInfo = GameClient()->m_Snap.m_apPlayerInfos[m_PlayerId];
 	char aBuf[32];
 	str_format(aBuf, sizeof(aBuf), "%d", pInfo->m_Latency);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 	m_PingActive = true;
 }
 
 float CStatusBar::PredictionWidth()
 {
-	return TextRender()->TextWidth(m_FontSize, "0000");
+	UpdateCachedWidths();
+	return m_PredictionBaseWidth;
 }
 void CStatusBar::PredictionRender()
 {
 	char aBuf[64];
 	str_format(aBuf, sizeof(aBuf), "%d", Client()->GetPredictionTime());
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 }
 
 float CStatusBar::LocalTimeWidth()
 {
-	return TextRender()->TextWidth(m_FontSize,
-		g_Config.m_TcStatusBar12HourClock ? (g_Config.m_TcStatusBarLocalTimeSeconds ? "00:00:00 XX" : "00:00 XX") : (g_Config.m_TcStatusBarLocalTimeSeconds ? "00:00:00" : "00:00"));
+	UpdateCachedWidths();
+	return m_aLocalTimeBaseWidth[m_CachedClockFlags];
 }
 void CStatusBar::LocalTimeRender()
 {
@@ -120,7 +169,7 @@ void CStatusBar::LocalTimeRender()
 	str_timestamp_format(s_aTimeBuf, sizeof(s_aTimeBuf), g_Config.m_TcStatusBar12HourClock ? (g_Config.m_TcStatusBarLocalTimeSeconds ? "%I:%M:%S %p" : "%I:%M %p") : (g_Config.m_TcStatusBarLocalTimeSeconds ? "%H:%M:%S" : "%H:%M"));
 	if(s_aTimeBuf[0] == '0')
 		str_copy(s_aTimeBuf, &s_aTimeBuf[1], sizeof(s_aTimeBuf) - 1);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, s_aTimeBuf);
+	RenderCachedText(s_aTimeBuf, false);
 }
 
 float CStatusBar::RaceTimeWidth()
@@ -150,13 +199,14 @@ void CStatusBar::RaceTimeRender()
 		const float Alpha = RaceTime <= 10 && (2 * time() / time_freq()) % 2 ? 0.5f : 1.0f;
 		TextRender()->TextColor(1.0f, 0.25f, 0.25f, Alpha);
 	}
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aTimeBuf);
+	RenderCachedText(aTimeBuf, false);
 	TextRender()->TextColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcStatusBarTextColor)));
 }
 
 float CStatusBar::FPSWidth()
 {
-	return TextRender()->TextWidth(m_FontSize, "00000");
+	UpdateCachedWidths();
+	return m_FPSBaseWidth;
 }
 void CStatusBar::FPSRender()
 {
@@ -164,7 +214,7 @@ void CStatusBar::FPSRender()
 	int FPS = (int)(1.0f / m_FrameTimeAverage + 0.5f);
 	char aBuf[32];
 	str_format(aBuf, sizeof(aBuf), "%d", FPS);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 }
 
 float CStatusBar::PositionWidth()
@@ -172,7 +222,8 @@ float CStatusBar::PositionWidth()
 	if(!GameClient()->m_Snap.m_apPlayerInfos[m_PlayerId])
 		return 0.0f;
 
-	return TextRender()->TextWidth(m_FontSize, "-0000.00, -0000.00");
+	UpdateCachedWidths();
+	return m_PositionBaseWidth;
 }
 void CStatusBar::PositionRender()
 {
@@ -183,7 +234,7 @@ void CStatusBar::PositionRender()
 	const vec2 Pos = mix(vec2(pPrevChar->m_X, pPrevChar->m_Y), vec2(pCurChar->m_X, pCurChar->m_Y), IntraTick) / 32.0f;
 	char aBuf[32];
 	str_format(aBuf, sizeof(aBuf), "%2.2f, %2.2f", Pos.x, Pos.y);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 }
 
 float CStatusBar::VelocityWidth()
@@ -191,7 +242,8 @@ float CStatusBar::VelocityWidth()
 	if(!GameClient()->m_Snap.m_apPlayerInfos[m_PlayerId])
 		return 0.0f;
 
-	return TextRender()->TextWidth(m_FontSize, "+00.00, +00.00");
+	UpdateCachedWidths();
+	return m_VelocityBaseWidth;
 }
 void CStatusBar::VelocityRender()
 {
@@ -216,17 +268,21 @@ void CStatusBar::VelocityRender()
 	if(DisplaySpeedX > 100 || DisplaySpeedY > 100)
 		str_format(aBuf, sizeof(aBuf), "%+06.2f, %+06.2f", DisplaySpeedX, DisplaySpeedY);
 
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 }
 
-float CStatusBar::ZoomWidth() { return TextRender()->TextWidth(m_FontSize, "00.00"); }
+float CStatusBar::ZoomWidth()
+{
+	UpdateCachedWidths();
+	return m_ZoomBaseWidth;
+}
 void CStatusBar::ZoomRender()
 {
 	char aBuf[32];
 	const double ZoomStep = std::cos((30.0f * pi) / 180.0f);
 	const float ConsoleZoom = std::log(GameClient()->m_Camera.m_Zoom * std::pow(ZoomStep, 10)) / std::log(ZoomStep);
 	str_format(aBuf, sizeof(aBuf), "%.2f", ConsoleZoom);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, false);
 }
 
 float CStatusBar::SpaceWidth() { return 0.0f; }
@@ -248,11 +304,21 @@ void CStatusBar::OnInit()
 	ApplyStatusBarScheme(g_Config.m_TcStatusBarScheme);
 }
 
+void CStatusBar::OnWindowResize()
+{
+	ResetTexts();
+}
+
+void CStatusBar::OnShutdown()
+{
+	ResetTexts();
+}
+
 void CStatusBar::LabelRender(const char *pLabel)
 {
 	char aBuf[64];
 	str_format(aBuf, sizeof(aBuf), "%s:", pLabel);
-	TextRender()->Text(m_CursorX, m_CursorY, m_FontSize, aBuf);
+	RenderCachedText(aBuf, true);
 }
 float CStatusBar::LabelWidth(const char *pLabel)
 {
@@ -317,19 +383,38 @@ void CStatusBar::OnRender()
 
 	// std::vector<CStatusItem *> m_StatusBarItems = {&m_LocalTime, &m_LocalTime, &m_Space, &m_LocalTime};
 	int SpaceCount = 0;
-	const int ItemCount = (int)m_StatusBarItems.size();
+	const int ItemCount = std::min((int)m_StatusBarItems.size(), (int)STATUSBAR_MAX_SIZE);
+	float aItemWidths[STATUSBAR_MAX_SIZE] = {};
+	float aLabelWidths[STATUSBAR_MAX_SIZE] = {};
 	float UsedWidth = 0.0f;
 	float AvailableWidth = m_Width - m_Margin * 2.0f; // 1 extra margin on the sides
-	// Count the number of spaces and determine how much unused space there is
-	for(const CStatusItem *Item : m_StatusBarItems)
+	if(m_CachedLabelFontSize != m_FontSize)
 	{
+		m_CachedLabelFontSize = m_FontSize;
+		for(const CStatusItem *&pItem : m_apLabelWidthItem)
+			pItem = nullptr;
+	}
+	// Count the number of spaces and determine how much unused space there is
+	for(int i = 0; i < ItemCount; i++)
+	{
+		const CStatusItem *Item = m_StatusBarItems[i];
 		if(str_comp(Item->m_aName, "Space") == 0)
 			++SpaceCount;
 		else
 		{
 			float ItemWidth = Item->m_GetWidth();
+			aItemWidths[i] = ItemWidth;
 			if(g_Config.m_TcStatusBarLabels && Item->m_ShowLabel && ItemWidth > 0.0f)
-				ItemWidth += LabelWidth(Item->m_aDisplayName);
+			{
+				if(m_apLabelWidthItem[i] != Item)
+				{
+					m_apLabelWidthItem[i] = Item;
+					m_aLabelWidthCache[i] = LabelWidth(Item->m_aDisplayName);
+				}
+				const float LabelItemWidth = m_aLabelWidthCache[i];
+				aLabelWidths[i] = LabelItemWidth;
+				ItemWidth += LabelItemWidth;
+			}
 			UsedWidth += ItemWidth;
 		}
 	}
@@ -346,17 +431,19 @@ void CStatusBar::OnRender()
 
 	m_CursorX = m_Margin;
 	// Render items
-	for(const CStatusItem *Item : m_StatusBarItems)
+	for(int i = 0; i < ItemCount; i++)
 	{
+		const CStatusItem *Item = m_StatusBarItems[i];
+		m_CurrentItemIndex = i;
 		m_CursorX += m_Margin;
-		float ItemWidth = Item->m_GetWidth();
+		const float ItemWidth = aItemWidths[i];
 
 		if(ItemWidth > 0.0f)
 		{
 			if(g_Config.m_TcStatusBarLabels && Item->m_ShowLabel)
 			{
 				LabelRender(Item->m_aDisplayName);
-				m_CursorX += LabelWidth(Item->m_aDisplayName);
+				m_CursorX += aLabelWidths[i];
 			}
 			Item->m_RenderItem();
 		}

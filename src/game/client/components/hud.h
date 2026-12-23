@@ -9,6 +9,7 @@
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+#include <game/client/ui.h>
 
 struct SScoreInfo
 {
@@ -51,6 +52,9 @@ class CHud : public CComponent
 	STextContainerIndex m_FPSTextContainerIndex;
 	STextContainerIndex m_DDRaceEffectsTextContainerIndex;
 	STextContainerIndex m_PlayerAngleTextContainerIndex;
+	CCachedText m_FrozenText;
+	CCachedText m_LastNotifyText;
+	CCachedText m_LocalTimeText;
 	float m_PlayerPrevAngle;
 	STextContainerIndex m_aPlayerSpeedTextContainers[2];
 	float m_aPlayerPrevSpeed[2];
@@ -117,6 +121,7 @@ public:
 
 	void ResetHudContainers();
 	void OnWindowResize() override;
+	void OnShutdown() override;
 	void OnReset() override;
 	void OnRender() override;
 	void OnInit() override;

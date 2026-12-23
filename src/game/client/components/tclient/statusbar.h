@@ -2,6 +2,7 @@
 #define GAME_CLIENT_COMPONENTS_TCLIENT_STATUSBAR_H
 
 #include <game/client/component.h>
+#include <game/client/ui.h>
 
 enum
 {
@@ -28,6 +29,8 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 	void OnRender() override;
 	void OnInit() override;
+	void OnWindowResize() override;
+	void OnShutdown() override;
 
 	CStatusItem m_Angle = CStatusItem([this] { AngleRender(); }, [this] { return AngleWidth(); },
 		"a", "Angle", "", "Displays your current angle in degrees");
@@ -102,6 +105,33 @@ private:
 
 	void LabelRender(const char *pLabel);
 	float LabelWidth(const char *pLabel);
+
+	void UpdateCachedWidths();
+	void RenderCachedText(const char *pText, bool Label);
+	void ResetTexts();
+
+	// Constant text widths only depend on the font size and clock format, so
+	// they are measured once instead of on every frame and item.
+	float m_CachedWidthFontSize = -1.0f;
+	int m_CachedClockFlags = -1;
+	float m_AngleBaseWidth = 0.0f;
+	float m_PingBaseWidth = 0.0f;
+	float m_PredictionBaseWidth = 0.0f;
+	float m_PositionBaseWidth = 0.0f;
+	float m_VelocityBaseWidth = 0.0f;
+	float m_ZoomBaseWidth = 0.0f;
+	float m_FPSBaseWidth = 0.0f;
+	float m_aLocalTimeBaseWidth[4] = {};
+
+	// Each status bar slot keeps its text container across frames.
+	CCachedText m_aItemText[STATUSBAR_MAX_SIZE];
+	CCachedText m_aLabelText[STATUSBAR_MAX_SIZE];
+	int m_CurrentItemIndex = 0;
+
+	// Label widths only depend on the item type and font size.
+	float m_CachedLabelFontSize = -1.0f;
+	const CStatusItem *m_apLabelWidthItem[STATUSBAR_MAX_SIZE] = {};
+	float m_aLabelWidthCache[STATUSBAR_MAX_SIZE] = {};
 };
 
 #endif
