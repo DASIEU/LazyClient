@@ -205,7 +205,7 @@ void CScoreboard::RenderTitle(CUIRect TitleLabel, int Team, const char *pTitle, 
 		}
 		if(Ui()->HotItem() == &m_MapTitleButtonId)
 		{
-			TitleLabel.Draw(LazyTheme::Mix(LazyTheme::SurfaceHover(0.9f), LazyTheme::AccentCyan(1.0f), 0.22f), IGraphics::CORNER_ALL, 5.0f);
+			TitleLabel.Draw(ColorRGBA(0.7f, 0.7f, 0.7f, 0.3f), IGraphics::CORNER_ALL, 5.0f);
 		}
 	}
 
@@ -294,7 +294,7 @@ void CScoreboard::RenderTitleBar(CUIRect TitleBar, int Team, const char *pTitle)
 
 void CScoreboard::RenderGoals(CUIRect Goals)
 {
-	LazyTheme::DrawPanelFlat(Goals, 7.5f, IGraphics::CORNER_ALL, 0.80f);
+	Goals.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 7.5f);
 	Goals.VMargin(5.0f, &Goals);
 
 	const float FontSize = 10.0f;
@@ -322,7 +322,7 @@ void CScoreboard::RenderGoals(CUIRect Goals)
 
 void CScoreboard::RenderSpectators(CUIRect Spectators)
 {
-	LazyTheme::DrawPanelFlat(Spectators, 7.5f, IGraphics::CORNER_ALL, 0.80f);
+	Spectators.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 7.5f);
 	constexpr float SpectatorCut = 5.0f;
 	Spectators.Margin(SpectatorCut, &Spectators);
 
@@ -695,7 +695,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				(GameClient()->m_Snap.m_SpecInfo.m_SpectatorId == SPEC_FREEVIEW && pInfo->m_Local) ||
 				(GameClient()->m_Snap.m_SpecInfo.m_Active && pInfo->m_ClientId == GameClient()->m_Snap.m_SpecInfo.m_SpectatorId))
 			{
-				Row.Draw(LazyTheme::Mix(LazyTheme::Surface(0.86f), LazyTheme::AccentCyan(1.0f), 0.18f), IGraphics::CORNER_ALL, RoundRadius);
+				Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, RoundRadius);
 			}
 
 			const CGameClient::CClientData &ClientData = GameClient()->m_aClients[pInfo->m_ClientId];
@@ -719,7 +719,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				if(Ui()->HotItem() == &Player.m_PlayerButtonId ||
 					(Ui()->IsPopupOpen(&m_ScoreboardPopupContext) && m_ScoreboardPopupContext.m_ClientId == pInfo->m_ClientId))
 				{
-					Row.Draw(LazyTheme::Mix(LazyTheme::SurfaceHover(0.94f), LazyTheme::AccentCyan(1.0f), 0.20f), IGraphics::CORNER_ALL, RoundRadius);
+					Row.Draw(ColorRGBA(0.7f, 0.7f, 0.7f, 0.7f), IGraphics::CORNER_ALL, RoundRadius);
 				}
 			}
 
@@ -927,14 +927,14 @@ void CScoreboard::RenderRecordingNotification(float x)
 	const float FontSize = 10.0f;
 
 	CUIRect Rect = {x, 0.0f, TextRender()->TextWidth(FontSize, aBuf) + 30.0f, 25.0f};
-	LazyTheme::DrawPanelFlat(Rect, 7.5f, IGraphics::CORNER_B, 0.82f);
+	Rect.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 7.5f);
 	Rect.VSplitLeft(10.0f, nullptr, &Rect);
 	Rect.VSplitRight(5.0f, &Rect, nullptr);
 
 	CUIRect Circle;
 	Rect.VSplitLeft(10.0f, &Circle, &Rect);
 	Circle.HMargin((Circle.h - Circle.w) / 2.0f, &Circle);
-	Circle.Draw(LazyTheme::Danger(1.0f), IGraphics::CORNER_ALL, Circle.h / 2.0f);
+	Circle.Draw(ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f), IGraphics::CORNER_ALL, Circle.h / 2.0f);
 
 	Rect.VSplitLeft(5.0f, nullptr, &Rect);
 	Ui()->DoLabel(&Rect, aBuf, FontSize, TEXTALIGN_ML);
@@ -1031,10 +1031,10 @@ void CScoreboard::OnRender()
 		RedScoreboard.HSplitTop(TitleHeight, &RedTitle, &RedScoreboard);
 		BlueScoreboard.HSplitTop(TitleHeight, &BlueTitle, &BlueScoreboard);
 
-		RedTitle.Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.90f), ColorRGBA(0.975f, 0.17f, 0.17f, 1.0f), 0.42f), IGraphics::CORNER_T, 7.5f);
-		BlueTitle.Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.90f), ColorRGBA(0.17f, 0.46f, 0.975f, 1.0f), 0.42f), IGraphics::CORNER_T, 7.5f);
-		RedScoreboard.Draw(LazyTheme::PanelBottom(0.84f), IGraphics::CORNER_B, 7.5f);
-		BlueScoreboard.Draw(LazyTheme::PanelBottom(0.84f), IGraphics::CORNER_B, 7.5f);
+		RedTitle.Draw(ColorRGBA(0.975f, 0.17f, 0.17f, 0.5f), IGraphics::CORNER_T, 7.5f);
+		BlueTitle.Draw(ColorRGBA(0.17f, 0.46f, 0.975f, 0.5f), IGraphics::CORNER_T, 7.5f);
+		RedScoreboard.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_B, 7.5f);
+		BlueScoreboard.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_B, 7.5f);
 
 		RenderTitleBar(RedTitle, TEAM_RED, pRedTeamName == nullptr ? Localize("Red team") : pRedTeamName);
 		RenderTitleBar(BlueTitle, TEAM_BLUE, pBlueTeamName == nullptr ? Localize("Blue team") : pBlueTeamName);
@@ -1060,7 +1060,7 @@ void CScoreboard::OnRender()
 	}
 	else
 	{
-		LazyTheme::DrawPanelFlat(Scoreboard, 7.5f, IGraphics::CORNER_ALL, 0.84f);
+		Scoreboard.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 7.5f);
 
 		const char *pTitle;
 		if(pGameInfoObj && (pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))

@@ -2860,7 +2860,6 @@ if(CLIENT)
     components/lazy/lazy.cpp
     components/lazy/lazy.h
     components/lazy/lazy_ccid.h
-    components/lazy/lazy_theme.h
     components/lazy/menus_lazy.cpp
     components/local_server.cpp
     components/local_server.h

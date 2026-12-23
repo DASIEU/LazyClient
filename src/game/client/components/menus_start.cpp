@@ -33,12 +33,6 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Graphics()->QuadsDrawTL(&QuadItem, 1);
 	Graphics()->QuadsEnd();
 
-	// Accent line under the banner to tie the start screen into the theme.
-	{
-		CUIRect LogoAccent = {MainView.w / 2.0f - 130.0f, 164.0f, 260.0f, 3.0f};
-		LazyTheme::DrawAccentBar(LogoAccent, 1.5f, 0.85f);
-	}
-
 	const float Rounding = 10.0f;
 	const float VMargin = MainView.w / 2 - 190.0f;
 
@@ -89,18 +83,6 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	CUIRect Menu;
 	MainView.VMargin(VMargin, &Menu);
-	{
-		// Glass card behind the main button stack.
-		CUIRect MenuCard = Menu;
-		MenuCard.y += 170.0f;
-		MenuCard.h -= 170.0f + 15.0f;
-		LazyTheme::DrawPanel(MenuCard, 14.0f, IGraphics::CORNER_ALL, 0.82f);
-		CUIRect Accent = MenuCard;
-		Accent.h = 2.0f;
-		Accent.y += 10.0f;
-		Accent.VMargin(26.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, 1.0f, 0.85f);
-	}
 	Menu.HSplitBottom(25.0f, &Menu, nullptr);
 
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
@@ -174,7 +156,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_PlayButton;
-	if(GameClient()->m_Menus.DoButton_Menu(&s_PlayButton, Localize("Play", "Start menu"), 0, &Button, BUTTONFLAG_LEFT, g_Config.m_ClShowStartMenuImages ? "play_game" : nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, LazyTheme::AccentCyan(0.92f)) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
+	if(GameClient()->m_Menus.DoButton_Menu(&s_PlayButton, Localize("Play", "Start menu"), 0, &Button, BUTTONFLAG_LEFT, g_Config.m_ClShowStartMenuImages ? "play_game" : nullptr, IGraphics::CORNER_ALL, Rounding, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f)) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
 	{
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 	}
@@ -198,15 +180,13 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CUIRect UpdateToDateText;
 	MainView.HSplitTop(15.0f, &UpdateToDateText, nullptr);
 	UpdateToDateText.VSplitRight(40.0f, &UpdateToDateText, nullptr);
-	SLabelProperties UpdateStatusProps;
-	UpdateStatusProps.SetColor(LazyTheme::TextMuted(0.78f));
 	if(!GameClient()->m_TClient.NeedUpdate() && GameClient()->m_TClient.m_FetchedTClientInfo)
 	{
-		Ui()->DoLabel(&UpdateToDateText, Localize("(LazyClient is up to date)"), 14.0f, TEXTALIGN_MR, UpdateStatusProps);
+		Ui()->DoLabel(&UpdateToDateText, Localize("(LazyClient is up to date)"), 14.0f, TEXTALIGN_MR);
 	}
 	else
 	{
-		Ui()->DoLabel(&UpdateToDateText, Localize("(Checking for updates)"), 14.0f, TEXTALIGN_MR, UpdateStatusProps);
+		Ui()->DoLabel(&UpdateToDateText, Localize("(Checking for updates)"), 14.0f, TEXTALIGN_MR);
 	}
 #endif
 	static CButtonContainer s_ConsoleButton;
@@ -255,7 +235,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	if(State == IUpdater::CLEAN && NeedUpdate)
 	{
 		str_format(aBuf, sizeof(aBuf), Localize("LazyClient %s is out!"), GameClient()->m_TClient.m_aVersionStr);
-		TextRender()->TextColor(LazyTheme::Warning(1.0f));
+		TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
 	}
 	else if(State == IUpdater::CLEAN)
 	{
@@ -270,12 +250,12 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	else if(State == IUpdater::FAIL)
 	{
 		str_copy(aBuf, Localize("Update failed! Check log…"));
-		TextRender()->TextColor(LazyTheme::Danger(1.0f));
+		TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
 	}
 	else if(State == IUpdater::NEED_RESTART)
 	{
 		str_copy(aBuf, Localize("LazyClient updated!"));
-		TextRender()->TextColor(LazyTheme::Success(1.0f));
+		TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
 	}
 	Ui()->DoLabel(&VersionUpdate, aBuf, 14.0f, TEXTALIGN_ML);
 	TextRender()->TextColor(TextRender()->DefaultTextColor());

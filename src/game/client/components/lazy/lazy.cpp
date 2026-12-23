@@ -4037,7 +4037,7 @@ void CLazyClient::RenderHudEditor()
 	}
 
 	CUIRect Overlay = {0.0f, 0.0f, UiWidth, UiHeight};
-	Overlay.Draw(LazyTheme::SurfaceDeep(0.30f), IGraphics::CORNER_NONE, 0.0f);
+	Overlay.Draw(ColorRGBA(0.02f, 0.03f, 0.05f, 0.22f), IGraphics::CORNER_NONE, 0.0f);
 
 	for(int i = 0; i < HUD_MODULE_COUNT; i++)
 	{
@@ -4047,15 +4047,15 @@ void CLazyClient::RenderHudEditor()
 		const bool Hidden = m_aHudModules[i].m_Hidden;
 		const bool Highlight = i == Hovered || i == m_HudEditorSettings;
 		const ColorRGBA Fill = Hidden ?
-			LazyTheme::Danger(Highlight ? 0.36f : 0.20f) :
-			LazyTheme::AccentCyan(Highlight ? 0.34f : 0.16f);
-		const ColorRGBA Outline = Hidden ? LazyTheme::Danger(0.95f) : LazyTheme::AccentCyan(0.95f);
+			ColorRGBA(0.55f, 0.12f, 0.12f, Highlight ? 0.36f : 0.20f) :
+			ColorRGBA(0.16f, 0.48f, 0.90f, Highlight ? 0.36f : 0.18f);
+		const ColorRGBA Outline = Hidden ? ColorRGBA(1.0f, 0.38f, 0.38f, 0.95f) : ColorRGBA(0.48f, 0.80f, 1.0f, 0.95f);
 		Rect.Draw(Fill, IGraphics::CORNER_ALL, 3.0f);
 		Rect.DrawOutline(Outline);
 
 		CUIRect Label = Rect;
 		Label.h = std::min(Label.h, 26.0f);
-		Label.Draw(LazyTheme::SurfaceDeep(0.80f), IGraphics::CORNER_T, 3.0f);
+		Label.Draw(ColorRGBA(0.02f, 0.03f, 0.05f, 0.78f), IGraphics::CORNER_T, 3.0f);
 		char aLabel[128];
 		if(Hidden)
 			str_format(aLabel, sizeof(aLabel), "%s (hidden)", Localize(s_aHudModuleDefs[i].m_pName));
@@ -4068,7 +4068,8 @@ void CLazyClient::RenderHudEditor()
 	if(m_HudEditorHelpVisible)
 	{
 		CUIRect HelpBar = {UiWidth / 2.0f - 360.0f, 8.0f, 720.0f, 38.0f};
-		LazyTheme::DrawPanel(HelpBar, 6.0f, IGraphics::CORNER_ALL, 0.96f);
+		HelpBar.Draw(ColorRGBA(0.03f, 0.04f, 0.06f, 0.90f), IGraphics::CORNER_ALL, 6.0f);
+		HelpBar.DrawOutline(ColorRGBA(0.45f, 0.70f, 1.0f, 0.75f));
 		Ui()->DoLabel(&HelpBar, Localize("HUD Editor  —  drag to move  •  right-click a module for settings  •  Shift+left-click to hide/show  •  right-click empty space to save/discard"), 8.5f, TEXTALIGN_MC);
 	}
 
@@ -4077,7 +4078,8 @@ void CLazyClient::RenderHudEditor()
 	if(!m_HudEditorFilterCollapsed)
 	{
 		CUIRect FilterBarInner = FilterBar;
-		LazyTheme::DrawPanel(FilterBarInner, 5.0f, IGraphics::CORNER_ALL, 0.96f);
+		FilterBarInner.Draw(ColorRGBA(0.03f, 0.04f, 0.06f, 0.90f), IGraphics::CORNER_ALL, 5.0f);
+		FilterBarInner.DrawOutline(ColorRGBA(0.45f, 0.70f, 1.0f, 0.55f));
 		FilterBarInner.Margin(3.0f, &FilterBarInner);
 		CUIRect FilterLabel, FilterButtons;
 		FilterBarInner.VSplitLeft(80.0f, &FilterLabel, &FilterButtons);
@@ -4098,7 +4100,7 @@ void CLazyClient::RenderHudEditor()
 	if(!LiveHud)
 	{
 		CUIRect PreviewHint = {UiWidth / 2.0f - 360.0f, m_HudEditorFilterCollapsed ? 50.0f : 80.0f, 720.0f, 20.0f};
-		LazyTheme::DrawPanelFlat(PreviewHint, 4.0f, IGraphics::CORNER_ALL, 0.90f);
+		PreviewHint.Draw(ColorRGBA(0.03f, 0.04f, 0.06f, 0.80f), IGraphics::CORNER_ALL, 4.0f);
 		Ui()->DoLabel(&PreviewHint, Localize("Preview mode  —  connect to a server to see the live HUD behind these outlines"), 8.0f, TEXTALIGN_MC);
 	}
 
@@ -4118,7 +4120,8 @@ void CLazyClient::RenderHudEditor()
 	// Compact editor controls. The filter bar and the instructions can be
 	// folded away so they do not cover the HUD while arranging modules.
 	CUIRect ToggleBarInner = EditorToggleBar;
-	LazyTheme::DrawPanel(ToggleBarInner, 5.0f, IGraphics::CORNER_ALL, 0.96f);
+	ToggleBarInner.Draw(ColorRGBA(0.03f, 0.04f, 0.06f, 0.90f), IGraphics::CORNER_ALL, 5.0f);
+	ToggleBarInner.DrawOutline(ColorRGBA(0.45f, 0.70f, 1.0f, 0.55f));
 	ToggleBarInner.Margin(3.0f, &ToggleBarInner);
 	static CButtonContainer s_FilterToggleButton, s_HelpToggleButton;
 	CUIRect FilterToggle, HelpToggle;
@@ -4131,18 +4134,14 @@ void CLazyClient::RenderHudEditor()
 	if(m_HudEditorConfirm)
 	{
 		CUIRect Panel = {UiWidth / 2.0f - 220.0f, UiHeight / 2.0f - 92.0f, 440.0f, 184.0f};
-		LazyTheme::DrawPanel(Panel, 8.0f, IGraphics::CORNER_ALL, 0.99f);
+		Panel.Draw(ColorRGBA(0.04f, 0.05f, 0.08f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
+		Panel.DrawOutline(ColorRGBA(0.55f, 0.78f, 1.0f, 0.9f));
 		CUIRect Inner = Panel;
 		Inner.Margin(14.0f, &Inner);
 
-		CUIRect Title, Accent;
+		CUIRect Title;
 		Inner.HSplitTop(28.0f, &Title, &Inner);
 		Ui()->DoLabel(&Title, Localize("Save the HUD layout?"), 14.0f, TEXTALIGN_MC);
-		Accent = Title;
-		Accent.h = 2.0f;
-		Accent.y = Title.y + Title.h - Accent.h;
-		Accent.VMargin(70.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, 1.0f, 0.9f);
 		Inner.HSplitTop(8.0f, nullptr, &Inner);
 		CUIRect Hint;
 		Inner.HSplitTop(34.0f, &Hint, &Inner);
@@ -4173,7 +4172,8 @@ void CLazyClient::RenderHudEditor()
 		SHudModuleState &Module = m_aHudModules[ModuleId];
 
 		CUIRect Panel = {UiWidth / 2.0f - 220.0f, UiHeight / 2.0f - 200.0f, 440.0f, 400.0f};
-		LazyTheme::DrawPanel(Panel, 8.0f, IGraphics::CORNER_ALL, 0.99f);
+		Panel.Draw(ColorRGBA(0.04f, 0.05f, 0.08f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
+		Panel.DrawOutline(ColorRGBA(0.55f, 0.78f, 1.0f, 0.9f));
 		CUIRect Inner = Panel;
 		Inner.Margin(14.0f, &Inner);
 
@@ -4805,8 +4805,7 @@ void CLazyClient::RenderWarmup()
 	const float BoxWidth = MaxTextWidth + 14.0f;
 	const float BoxHeight = NumLines * 12.0f + 8.0f;
 	CUIRect Box = {150.0f * Graphics()->ScreenAspect() - BoxWidth / 2.0f, 300.0f - BoxHeight - 8.0f, BoxWidth, BoxHeight};
-	Box.Draw(LazyTheme::SurfaceDeep(0.86f), IGraphics::CORNER_ALL, 4.0f);
-	Box.DrawOutline(LazyTheme::Border(0.55f));
+	Box.Draw(ColorRGBA(0.05f, 0.08f, 0.12f, 0.82f), IGraphics::CORNER_ALL, 4.0f);
 	TextRender()->TextColor(Color);
 	float y = Box.y + 4.0f;
 	for(int i = 0; i < NumLines; i++)

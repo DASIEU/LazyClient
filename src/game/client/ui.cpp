@@ -1053,7 +1053,7 @@ bool CUi::DoClearableEditBox(CLineInput *pLineInput, const CUIRect *pRect, float
 
 	bool ReturnValue = DoEditBox(pLineInput, &EditBox, FontSize, Corners & ~IGraphics::CORNER_R, vColorSplits);
 
-	ClearButton.Draw(LazyTheme::Mix(LazyTheme::SurfaceRaised(0.96f), LazyTheme::Danger(1.0f), 0.18f).WithMultipliedAlpha(ButtonColorMul(pLineInput->GetClearButtonId())), Corners & ~IGraphics::CORNER_L, 3.0f);
+	ClearButton.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.33f * ButtonColorMul(pLineInput->GetClearButtonId())), Corners & ~IGraphics::CORNER_L, 3.0f);
 	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
 	DoLabel(&ClearButton, "×", ClearButton.h * CUi::ms_FontmodHeight * 0.8f, TEXTALIGN_MC);
 	TextRender()->SetRenderFlags(0);
@@ -1132,15 +1132,13 @@ int CUi::DoButton_Menu(CUIElement &UIElement, const CButtonContainer *pId, const
 
 			for(int i = 0; i < 3; ++i)
 			{
-				ColorRGBA Color;
+				ColorRGBA Color = Props.m_Color;
 				if(i == 0)
-					Color = LazyTheme::ThemedButtonColor(ColorRGBA(1, 1, 1, 0.5f), Props.m_Checked != 0, true);
+					Color.a *= ButtonColorMulActive();
 				else if(i == 1)
-					Color = LazyTheme::ThemedButtonColor(Props.m_Color, Props.m_Checked != 0, true);
-				else
-					Color = LazyTheme::ThemedButtonColor(Props.m_Color, Props.m_Checked != 0, false);
-				if(Props.m_Checked != 0 && i == 0)
-					Color = LazyTheme::Mix(Color, LazyTheme::AccentViolet(1.0f), 0.18f);
+					Color.a *= ButtonColorMulHot();
+				else if(i == 2)
+					Color.a *= ButtonColorMulDefault();
 				Graphics()->SetColor(Color);
 
 				CUIElement::SUIElementRect &NewRect = *UIElement.Rect(i);
@@ -1218,28 +1216,14 @@ void CUi::DrawButton_FontIcon(const char *pText, const CUIRect *pRect, ColorRGBA
 
 int CUi::DoButton_FontIcon(CButtonContainer *pButtonContainer, const char *pText, int Checked, const CUIRect *pRect, const unsigned Flags, int Corners, bool Enabled, const std::optional<ColorRGBA> ButtonColor)
 {
-	const bool Hot = HotItem() == pButtonContainer;
-	const bool Active = CheckActiveItem(pButtonContainer);
-	const ColorRGBA Requested = ButtonColor.value_or(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f));
-	ColorRGBA Fill = LazyTheme::ThemedButtonColor(Requested, Checked != 0, Hot);
-	if(!Enabled)
-		Fill = Fill.WithMultipliedAlpha(0.55f);
-	if(Active)
-		Fill = LazyTheme::Mix(Fill, LazyTheme::AccentViolet(0.95f), 0.22f);
-	DrawButton_FontIcon(pText, pRect, Fill, Corners, Enabled);
+	DrawButton_FontIcon(pText, pRect, ButtonColor.value_or(ColorRGBA(1.0f, 1.0f, 1.0f, (Checked ? 0.1f : 0.5f) * ButtonColorMul(pButtonContainer))), Corners, Enabled);
 	return DoButtonLogic(pButtonContainer, Checked, pRect, Flags);
 }
 
 int CUi::DoButton_PopupMenu(CButtonContainer *pButtonContainer, const char *pText, const CUIRect *pRect, float Size, int Align, float Padding, bool TransparentInactive, bool Enabled, const std::optional<ColorRGBA> ButtonColor)
 {
-	const bool Hot = HotItem() == pButtonContainer;
-	if(!TransparentInactive || CheckActiveItem(pButtonContainer) || Hot)
-	{
-		ColorRGBA Fill = Enabled ? LazyTheme::ThemedButtonColor(ButtonColor.value_or(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f)), false, Hot) : LazyTheme::SurfaceDeep(0.72f);
-		if(CheckActiveItem(pButtonContainer))
-			Fill = LazyTheme::Mix(Fill, LazyTheme::AccentViolet(0.95f), 0.20f);
-		pRect->Draw(Fill, IGraphics::CORNER_ALL, 3.0f);
-	}
+	if(!TransparentInactive || CheckActiveItem(pButtonContainer) || HotItem() == pButtonContainer)
+		pRect->Draw(ButtonColor.value_or(Enabled ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f * ButtonColorMul(pButtonContainer)) : ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f)), IGraphics::CORNER_ALL, 3.0f);
 
 	CUIRect Label;
 	pRect->Margin(Padding, &Label);
@@ -1444,7 +1428,7 @@ float CUi::DoScrollbarV(const void *pId, const CUIRect *pRect, float Current)
 	}
 
 	// render
-	Rail.Draw(LazyTheme::SurfaceDeep(0.78f), IGraphics::CORNER_ALL, Rail.w / 2.0f);
+	Rail.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, Rail.w / 2.0f);
 	Handle.Draw(ms_ScrollBarColorFunction.GetColor(CheckActiveItem(pId), HotItem() == pId), IGraphics::CORNER_ALL, Handle.w / 2.0f);
 
 	return ReturnValue;
@@ -1534,19 +1518,19 @@ float CUi::DoScrollbarH(const void *pId, const CUIRect *pRect, float Current, co
 	}
 
 	// render
-	const ColorRGBA HandleColor = pColorInner ? ColorRGBA(1.0f, 1.0f, 1.0f, CheckActiveItem(pId) || HotItem() == pId ? 1.0f : 0.92f) : ms_ScrollBarColorFunction.GetColor(CheckActiveItem(pId), HotItem() == pId);
+	const ColorRGBA HandleColor = ms_ScrollBarColorFunction.GetColor(CheckActiveItem(pId), HotItem() == pId);
 	if(pColorInner)
 	{
 		CUIRect Slider;
 		Handle.VMargin(-2.0f, &Slider);
 		Slider.HMargin(-3.0f, &Slider);
-		Slider.Draw(LazyTheme::SurfaceDeep(1.0f).Multiply(HandleColor), IGraphics::CORNER_ALL, 5.0f);
+		Slider.Draw(ColorRGBA(0.15f, 0.15f, 0.15f, 1.0f).Multiply(HandleColor), IGraphics::CORNER_ALL, 5.0f);
 		Slider.Margin(2.0f, &Slider);
 		Slider.Draw(pColorInner->Multiply(HandleColor), IGraphics::CORNER_ALL, 3.0f);
 	}
 	else
 	{
-		Rail.Draw(LazyTheme::SurfaceDeep(0.78f), IGraphics::CORNER_ALL, Rail.h / 2.0f);
+		Rail.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, Rail.h / 2.0f);
 		Handle.Draw(HandleColor, IGraphics::CORNER_ALL, Rail.h / 2.0f);
 	}
 
@@ -1631,16 +1615,9 @@ bool CUi::DoScrollbarOption(const void *pId, int *pOption, const CUIRect *pRect,
 void CUi::RenderProgressBar(CUIRect ProgressBar, float Progress)
 {
 	const float Rounding = std::min(5.0f, ProgressBar.h / 2.0f);
-	ProgressBar.Draw(LazyTheme::SurfaceDeep(0.82f), IGraphics::CORNER_ALL, Rounding);
-	const CUIRect FullBar = ProgressBar;
+	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, Rounding);
 	ProgressBar.w = std::max(ProgressBar.w * Progress, 2 * Rounding);
-	ProgressBar.Draw4(LazyTheme::AccentCyan(0.95f), LazyTheme::Mix(LazyTheme::AccentCyan(0.95f), LazyTheme::AccentViolet(0.95f), 0.55f), LazyTheme::AccentCyan(0.95f), LazyTheme::Mix(LazyTheme::AccentCyan(0.95f), LazyTheme::AccentViolet(0.95f), 0.55f), IGraphics::CORNER_ALL, Rounding);
-	if(FullBar.w > 2.0f && ProgressBar.w > 2.0f)
-	{
-		CUIRect Highlight = ProgressBar;
-		Highlight.h = std::max(1.0f, ProgressBar.h * 0.35f);
-		Highlight.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.14f), IGraphics::CORNER_ALL, Rounding);
-	}
+	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f), IGraphics::CORNER_ALL, Rounding);
 }
 
 void CCachedText::Update(ITextRender *pTextRender, const char *pText, float FontSize, float LineWidth, int CursorFlags)
@@ -1866,7 +1843,8 @@ void CUi::RenderBackButton()
 
 	const bool Pressed = m_BackButtonOp != EBackButtonOp::NONE;
 	const bool Hovered = !Pressed && HotItem() == &m_BackButtonId;
-	m_BackButtonRect.Draw(Hovered ? LazyTheme::Mix(LazyTheme::SurfaceHover(0.92f), LazyTheme::AccentCyan(1.0f), 0.18f) : LazyTheme::Surface(0.86f), IGraphics::CORNER_ALL, 12.0f);
+	const float Alpha = Pressed ? 0.9f : (Hovered ? 0.35f : 0.5f);
+	m_BackButtonRect.Draw({0.0f, 0.0f, 0.0f, Alpha}, IGraphics::CORNER_ALL, 12.0f);
 
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH |

@@ -346,8 +346,8 @@ int CUi::DoDropDown(CUIRect *pRect, int CurSelection, const char **pStrs, int Nu
 	if(DoButton_Menu(State.m_UiElement, &State.m_ButtonContainer, LabelFunc, pRect, Props))
 	{
 		State.m_SelectionPopupContext.Reset();
-		State.m_SelectionPopupContext.m_Props.m_BorderColor = LazyTheme::BorderStrong(0.88f);
-		State.m_SelectionPopupContext.m_Props.m_BackgroundColor = LazyTheme::SurfaceDeep(0.97f);
+		State.m_SelectionPopupContext.m_Props.m_BorderColor = ColorRGBA(0.7f, 0.7f, 0.7f, 0.9f);
+		State.m_SelectionPopupContext.m_Props.m_BackgroundColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f);
 		for(int i = 0; i < Num; ++i)
 			State.m_SelectionPopupContext.m_vEntries.emplace_back(pStrs[i]);
 		State.m_SelectionPopupContext.m_EntryHeight = pRect->h;
@@ -401,7 +401,7 @@ CUi::EPopupMenuFunctionResult CUi::PopupColorPicker(void *pContext, CUIRect View
 	AlphaRect.VSplitLeft(ValuePadding, nullptr, &AlphaRect);
 	BottomArea.HSplitTop(20.0f, &ModeButtonArea, &BottomArea);
 
-	const ColorRGBA BlackColor = LazyTheme::SurfaceDeep(0.94f);
+	const ColorRGBA BlackColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f);
 
 	HueArea.Draw(BlackColor, IGraphics::CORNER_NONE, 0.0f);
 	HueArea.Margin(1.0f, &HueArea);
@@ -457,7 +457,7 @@ CUi::EPopupMenuFunctionResult CUi::PopupColorPicker(void *pContext, CUIRect View
 			char aBuf[8];
 			str_format(aBuf, sizeof(aBuf), "A: %d", OldA);
 			pUI->DoLabel(&AlphaRect, aBuf, 10.0f, TEXTALIGN_MC);
-			AlphaRect.Draw(LazyTheme::Surface(0.90f), IGraphics::CORNER_ALL, 3.0f);
+			AlphaRect.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.65f), IGraphics::CORNER_ALL, 3.0f);
 			return {EEditState::NONE, OldA};
 		}
 	};

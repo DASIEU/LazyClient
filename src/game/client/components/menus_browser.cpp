@@ -73,9 +73,9 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 
 	CUIRect Headers;
 	View.HSplitTop(ms_ListheaderHeight, &Headers, &View);
-	Headers.Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.95f), LazyTheme::HeaderBottom(0.95f), 0.5f), IGraphics::CORNER_T, 5.0f);
+	Headers.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_T, 5.0f);
 	Headers.VSplitRight(s_ListBox.ScrollbarWidthMax(), &Headers, nullptr);
-	View.Draw(LazyTheme::Surface(0.78f), IGraphics::CORNER_NONE, 0.0f);
+	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f), IGraphics::CORNER_NONE, 0.0f);
 
 	struct SColumn
 	{
@@ -332,18 +332,18 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			{
 				if(pItem->m_Flags & SERVER_FLAG_PASSWORD)
 				{
-					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_LOCK_ICON), &Button, LazyTheme::TextMuted(1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::LOCK, TEXTALIGN_MC);
+					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_LOCK_ICON), &Button, ColorRGBA(0.75f, 0.75f, 0.75f, 1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::LOCK, TEXTALIGN_MC);
 				}
 				else if(pItem->m_RequiresLogin)
 				{
-					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_KEY_ICON), &Button, LazyTheme::TextMuted(1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::KEY, TEXTALIGN_MC);
+					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_KEY_ICON), &Button, ColorRGBA(0.75f, 0.75f, 0.75f, 1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::KEY, TEXTALIGN_MC);
 				}
 			}
 			else if(Id == COL_FLAG_FAV)
 			{
 				if(pItem->m_Favorite != TRISTATE::NONE)
 				{
-					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_FAVORITE_ICON), &Button, LazyTheme::Gold(1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::STAR, TEXTALIGN_MC);
+					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_FAVORITE_ICON), &Button, ColorRGBA(1.0f, 0.85f, 0.3f, 1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::STAR, TEXTALIGN_MC);
 				}
 			}
 			else if(Id == COL_COMMUNITY)
@@ -425,7 +425,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			{
 				if(pItem->m_FriendState != IFriends::FRIEND_NO)
 				{
-					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_FRIEND_ICON), &Button, LazyTheme::Danger(1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::HEART, TEXTALIGN_MC);
+					RenderBrowserIcons(*pUiElement->Rect(UI_ELEM_FRIEND_ICON), &Button, ColorRGBA(0.94f, 0.4f, 0.4f, 1.0f), TextRender()->DefaultTextOutlineColor(), FontIcon::HEART, TEXTALIGN_MC);
 
 					if(pItem->m_FriendNum > 1)
 					{
@@ -496,7 +496,7 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 		const float RefreshBarAlpha = std::min(LoadingProgressionTimeDiff, 0.8f);
 		RefreshBar.h = 2.0f;
 		RefreshBar.w *= ServerBrowser()->LoadingProgression() / 100.0f;
-		RefreshBar.Draw4(LazyTheme::AccentCyan(0.92f * RefreshBarAlpha), LazyTheme::AccentViolet(0.92f * RefreshBarAlpha), LazyTheme::AccentCyan(0.92f * RefreshBarAlpha), LazyTheme::AccentViolet(0.92f * RefreshBarAlpha), IGraphics::CORNER_NONE, 0.0f);
+		RefreshBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, RefreshBarAlpha), IGraphics::CORNER_NONE, 0.0f);
 	}
 
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
@@ -814,15 +814,15 @@ void CMenus::RenderServerbrowserFilters(CUIRect View)
 	// countries and types filters
 	if(ServerBrowser()->CommunityCache().CountriesTypesFilterAvailable())
 	{
-		const ColorRGBA ColorActive = LazyTheme::TabActive(0.94f);
-		const ColorRGBA ColorInactive = LazyTheme::TabInactive(0.78f);
+		const ColorRGBA ColorActive = ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f);
+		const ColorRGBA ColorInactive = ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f);
 
 		CUIRect TabContents, CountriesTab, TypesTab;
 		View.HSplitTop(6.0f, nullptr, &View);
 		View.HSplitTop(19.0f, &Button, &View);
 		View.HSplitTop(std::min(4.0f * 22.0f, View.h), &TabContents, &View);
 		Button.VSplitMid(&CountriesTab, &TypesTab);
-		LazyTheme::DrawPanelFlat(TabContents, 4.0f, IGraphics::CORNER_B, 0.96f);
+		TabContents.Draw(ColorActive, IGraphics::CORNER_B, 4.0f);
 
 		enum EFilterTab
 		{
@@ -1004,7 +1004,7 @@ void CMenus::RenderServerbrowserDDNetFilter(CUIRect View,
 		}
 
 		if(Ui()->HotItem() == pItemId && !ScrollRegion.Animating())
-			Item.Draw(LazyTheme::Mix(LazyTheme::SurfaceHover(0.92f), LazyTheme::AccentCyan(1.0f), 0.12f), IGraphics::CORNER_ALL, 2.0f);
+			Item.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.33f), IGraphics::CORNER_ALL, 2.0f);
 		RenderItem(ItemIndex, Item, pItemId, Active);
 	}
 
@@ -1015,9 +1015,9 @@ void CMenus::RenderServerbrowserCommunitiesFilter(CUIRect View)
 {
 	CUIRect Tab;
 	View.HSplitTop(19.0f, &Tab, &View);
-	Tab.Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.95f), LazyTheme::HeaderBottom(0.95f), 0.5f), IGraphics::CORNER_T, 4.0f);
+	Tab.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f), IGraphics::CORNER_T, 4.0f);
 	Ui()->DoLabel(&Tab, Localize("Communities"), 12.0f, TEXTALIGN_MC);
-	View.Draw(LazyTheme::Surface(0.78f), IGraphics::CORNER_B, 4.0f);
+	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f), IGraphics::CORNER_B, 4.0f);
 
 	const int MaxEntries = ServerBrowser()->Communities().size();
 	if(MaxEntries == 0)
@@ -1026,7 +1026,7 @@ void CMenus::RenderServerbrowserCommunitiesFilter(CUIRect View)
 		View.Margin(5.0f, &ErrorLabel);
 		SLabelProperties ErrorLabelProps;
 		ErrorLabelProps.m_MaxWidth = ErrorLabel.w;
-		ErrorLabelProps.SetColor(LazyTheme::Danger(1.0f));
+		ErrorLabelProps.SetColor(ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f));
 		Ui()->DoLabel(&ErrorLabel, Localize("Error loading communities"), 10.0f, TEXTALIGN_MC, ErrorLabelProps);
 		return;
 	}
@@ -1518,11 +1518,11 @@ void CMenus::RenderServerbrowserFriends(CUIRect View)
 		CUIRect Header, GroupIcon, GroupLabel;
 		List.HSplitTop(ms_ListheaderHeight, &Header, &List);
 		s_ScrollRegion.AddRect(Header);
-		Header.Draw(Ui()->HotItem() == &s_aListExtended[FriendType] ? LazyTheme::Mix(LazyTheme::SurfaceHover(0.94f), LazyTheme::AccentCyan(1.0f), 0.14f) : LazyTheme::SurfaceRaised(0.88f), IGraphics::CORNER_ALL, 5.0f);
+		Header.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &s_aListExtended[FriendType] ? 0.4f : 0.25f), IGraphics::CORNER_ALL, 5.0f);
 		Header.VSplitLeft(Header.h, &GroupIcon, &GroupLabel);
 		GroupIcon.Margin(2.0f, &GroupIcon);
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-		TextRender()->TextColor(Ui()->HotItem() == &s_aListExtended[FriendType] ? LazyTheme::AccentCyan(1.0f) : LazyTheme::TextMuted(0.9f));
+		TextRender()->TextColor(Ui()->HotItem() == &s_aListExtended[FriendType] ? TextRender()->DefaultTextColor() : ColorRGBA(0.6f, 0.6f, 0.6f, 1.0f));
 		Ui()->DoLabel(&GroupIcon, s_aListExtended[FriendType] ? FontIcon::SQUARE_MINUS : FontIcon::SQUARE_PLUS, GroupIcon.h * CUi::ms_FontmodHeight, TEXTALIGN_MC);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
@@ -1787,8 +1787,8 @@ void CMenus::RenderServerbrowserTabBar(CUIRect TabBar)
 	TabBar.VSplitLeft(TabBar.w / 3.0f, &FilterTabButton, &TabBar);
 	TabBar.VSplitMid(&InfoTabButton, &FriendsTabButton);
 
-	const ColorRGBA ColorActive = LazyTheme::TabActive(0.94f);
-	const ColorRGBA ColorInactive = LazyTheme::TabInactive(0.78f);
+	const ColorRGBA ColorActive = ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f);
+	const ColorRGBA ColorInactive = ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f);
 
 	if(!Ui()->IsPopupOpen() && Ui()->ConsumeHotkey(CUi::HOTKEY_TAB))
 	{
@@ -1826,7 +1826,7 @@ void CMenus::RenderServerbrowserTabBar(CUIRect TabBar)
 
 void CMenus::RenderServerbrowserToolBox(CUIRect ToolBox)
 {
-	LazyTheme::DrawPanelFlat(ToolBox, 4.0f, IGraphics::CORNER_B, 0.96f);
+	ToolBox.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f), IGraphics::CORNER_B, 4.0f);
 
 	switch(g_Config.m_UiToolboxPage)
 	{
@@ -1889,7 +1889,7 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 	// clang-format on
 
 	CUIRect ServerList, StatusBox, ToolBox, TabBar;
-	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
+	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
 	MainView.Margin(10.0f, &MainView);
 	MainView.VSplitRight(205.0f, &ServerList, &ToolBox);
 	ServerList.VSplitRight(5.0f, &ServerList, nullptr);

@@ -332,7 +332,7 @@ void CMenus::RenderDemoPlayer(CUIRect MainView)
 		Corners |= IGraphics::CORNER_BL;
 	if(DemoControls.x < MainView.w - DemoControls.w && DemoControls.y < MainView.h - DemoControls.h)
 		Corners |= IGraphics::CORNER_BR;
-	LazyTheme::DrawPanel(DemoControls, 10.0f, Corners, 0.96f);
+	DemoControls.Draw(ms_ColorTabbarActive, Corners, 10.0f);
 	const CUIRect DemoControlsDragRect = DemoControls;
 
 	CUIRect SeekBar, ButtonBar, NameBar, SpeedBar;
@@ -389,7 +389,7 @@ void CMenus::RenderDemoPlayer(CUIRect MainView)
 		SeekBar.VSplitRight(2.0f, &SeekBar, nullptr);
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 		TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
-		TextRender()->TextColor(pInfo->m_LivePlayback ? LazyTheme::Danger(1.0f) : LazyTheme::TextMuted(0.85f));
+		TextRender()->TextColor(pInfo->m_LivePlayback ? ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f) : ColorRGBA(0.6f, 0.6f, 0.6f, 1.0f));
 		Ui()->DoLabel(&LiveButton, FontIcon::CIRCLE, 24.0f, TEXTALIGN_MC);
 		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 		TextRender()->SetRenderFlags(0);
@@ -397,7 +397,7 @@ void CMenus::RenderDemoPlayer(CUIRect MainView)
 		static char s_LiveButtonId;
 		if(Ui()->HotItem() == &s_LiveButtonId)
 		{
-			LiveButton.Draw(LazyTheme::SurfaceHover(0.92f), IGraphics::CORNER_ALL, 3.0f);
+			LiveButton.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 3.0f);
 		}
 		if(Ui()->DoButtonLogic(&s_LiveButtonId, 0, &LiveButton, BUTTONFLAG_LEFT))
 		{
@@ -413,13 +413,13 @@ void CMenus::RenderDemoPlayer(CUIRect MainView)
 	{
 		// draw seek bar
 		const float Rounding = 5.0f;
-		SeekBar.Draw(LazyTheme::SurfaceDeep(0.96f), IGraphics::CORNER_ALL, Rounding);
+		SeekBar.Draw(ColorRGBA(0, 0, 0, 0.5f), IGraphics::CORNER_ALL, Rounding);
 
 		// draw filled bar
 		float Amount = CurrentTick / (float)TotalTicks;
 		CUIRect FilledBar = SeekBar;
 		FilledBar.w = 2 * Rounding + (FilledBar.w - 2 * Rounding) * Amount;
-		FilledBar.Draw4(LazyTheme::AccentCyan(0.92f), LazyTheme::AccentCyan(0.92f), LazyTheme::AccentViolet(0.92f), LazyTheme::AccentViolet(0.92f), IGraphics::CORNER_ALL, Rounding);
+		FilledBar.Draw(ColorRGBA(1, 1, 1, 0.5f), IGraphics::CORNER_ALL, Rounding);
 
 		// draw highlighting
 		if(g_Config.m_ClDemoSliceBegin != -1 && g_Config.m_ClDemoSliceEnd != -1)
@@ -806,7 +806,7 @@ void CMenus::RenderDemoPlayerSliceSavePopup(CUIRect MainView)
 	MainView.Margin(150.0f, &Box);
 
 	// background
-	LazyTheme::DrawPanel(Box, 15.0f, IGraphics::CORNER_ALL, 0.98f);
+	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
 	Box.Margin(24.0f, &Box);
 
 	// title
@@ -1137,7 +1137,7 @@ void CMenus::RenderDemoBrowser(CUIRect MainView)
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_DEMOS);
 
 	CUIRect ListView, DetailsView, ButtonsView;
-	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
+	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
 	MainView.Margin(10.0f, &MainView);
 	MainView.HSplitBottom(22.0f * 2.0f + 5.0f, &ListView, &ButtonsView);
 	ListView.VSplitRight(205.0f, &ListView, &DetailsView);
@@ -1211,8 +1211,8 @@ void CMenus::RenderDemoBrowserList(CUIRect ListView, bool &WasListboxItemActivat
 
 	CUIRect Headers, ListBox;
 	ListView.HSplitTop(ms_ListheaderHeight, &Headers, &ListBox);
-	LazyTheme::DrawHeader(Headers, IGraphics::CORNER_T, 5.0f, 0.96f);
-	ListBox.Draw(LazyTheme::Surface(0.78f), IGraphics::CORNER_B, 5.0f);
+	Headers.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_T, 5.0f);
+	ListBox.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f), IGraphics::CORNER_B, 5.0f);
 
 	for(auto &Col : s_aCols)
 	{
@@ -1366,13 +1366,13 @@ void CMenus::RenderDemoBrowserDetails(CUIRect DetailsView)
 {
 	CUIRect Contents, Header;
 	DetailsView.HSplitTop(ms_ListheaderHeight, &Header, &Contents);
-	LazyTheme::DrawPanelFlat(Contents, 5.0f, IGraphics::CORNER_B, 0.82f);
+	Contents.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f), IGraphics::CORNER_B, 5.0f);
 	Contents.Margin(5.0f, &Contents);
 
 	const float FontSize = 12.0f;
 	CDemoItem *pItem = m_DemolistSelectedIndex >= 0 ? m_vpFilteredDemos[m_DemolistSelectedIndex] : nullptr;
 
-	LazyTheme::DrawHeader(Header, IGraphics::CORNER_T, 5.0f, 0.96f);
+	Header.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_T, 5.0f);
 	const char *pHeaderLabel;
 	if(pItem == nullptr)
 		pHeaderLabel = Localize("No demo selected");

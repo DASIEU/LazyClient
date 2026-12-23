@@ -10,7 +10,6 @@
 
 #include <generated/protocol.h>
 
-#include <game/client/components/lazy/lazy_theme.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
@@ -358,13 +357,7 @@ void CVoting::Render()
 
 	const bool BetterVotes = g_Config.m_LcBetterVotes != 0;
 	CUIRect View = {0.0f, 60.0f, 120.0f, BetterVotes ? 48.0f : 38.0f};
-	View.Draw(LazyTheme::Mix(LazyTheme::SurfaceDeep(0.86f), LazyTheme::HeaderTop(0.86f), 0.35f), IGraphics::CORNER_R, 3.0f);
-	{
-		CUIRect Accent = View;
-		Accent.x += View.w - 2.0f;
-		Accent.w = 2.0f;
-		LazyTheme::DrawAccentBar(Accent, 1.0f, 0.85f);
-	}
+	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_R, 3.0f);
 	View.Margin(3.0f, &View);
 
 	SLabelProperties Props;
@@ -462,11 +455,11 @@ int CVoting::VoteRemainingYes() const
 void CVoting::RenderBars(CUIRect Bars) const
 {
 	const CUIRect FullBars = Bars;
-	Bars.Draw(LazyTheme::SurfaceDeep(0.88f), IGraphics::CORNER_ALL, Bars.h / 2.0f);
+	Bars.Draw(ColorRGBA(0.8f, 0.8f, 0.8f, 0.5f), IGraphics::CORNER_ALL, Bars.h / 2.0f);
 
 	CUIRect Splitter;
 	Bars.VMargin((Bars.w - 2.0f) / 2.0f, &Splitter);
-	Splitter.Draw(LazyTheme::BorderSoft(0.50f), IGraphics::CORNER_NONE, 0.0f);
+	Splitter.Draw(ColorRGBA(0.4f, 0.4f, 0.4f, 0.5f), IGraphics::CORNER_NONE, 0.0f);
 
 	if(m_Total)
 	{
@@ -474,14 +467,14 @@ void CVoting::RenderBars(CUIRect Bars) const
 		{
 			CUIRect YesArea;
 			Bars.VSplitLeft(Bars.w * m_Yes / m_Total, &YesArea, nullptr);
-			YesArea.Draw(LazyTheme::Success(0.88f), IGraphics::CORNER_ALL, YesArea.h / 2.0f);
+			YesArea.Draw(ColorRGBA(0.2f, 0.9f, 0.2f, 0.85f), IGraphics::CORNER_ALL, YesArea.h / 2.0f);
 		}
 
 		if(m_No)
 		{
 			CUIRect NoArea;
 			Bars.VSplitRight(Bars.w * m_No / m_Total, nullptr, &NoArea);
-			NoArea.Draw(LazyTheme::Danger(0.88f), IGraphics::CORNER_ALL, NoArea.h / 2.0f);
+			NoArea.Draw(ColorRGBA(0.9f, 0.2f, 0.2f, 0.85f), IGraphics::CORNER_ALL, NoArea.h / 2.0f);
 		}
 	}
 

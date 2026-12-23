@@ -126,25 +126,12 @@ int CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText,
 {
 	CUIRect Text = *pRect;
 
-	const bool Hot = Ui()->HotItem() == pButtonContainer;
-	ColorRGBA Fill = LazyTheme::ThemedButtonColor(Color, Checked != 0, Hot);
-	if(Ui()->CheckActiveItem(pButtonContainer))
-		Fill = LazyTheme::Mix(Fill, LazyTheme::AccentViolet(0.95f), 0.22f);
+	if(Checked)
+		Color = ColorRGBA(0.6f, 0.6f, 0.6f, 0.5f);
+	else // TClient, why was this not here? ig they never use "checked" anywhere important
+		Color.a *= Ui()->ButtonColorMul(pButtonContainer);
 
-	if(Checked && LazyTheme::IsNeutral(Color))
-	{
-		// Selected option: a soft cyan accent edge under the glass surface.
-		pRect->Draw(Fill, Corners, Rounding);
-		CUIRect Accent = *pRect;
-		Accent.h = std::min(2.0f, Accent.h * 0.25f);
-		Accent.y += pRect->h - Accent.h - 1.0f;
-		Accent.VMargin(4.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, Accent.h * 0.5f, 0.9f);
-	}
-	else
-	{
-		pRect->Draw(Fill, Corners, Rounding);
-	}
+	pRect->Draw(Color, Corners, Rounding);
 
 	if(pImageName)
 	{
@@ -210,15 +197,6 @@ int CMenus::DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pTe
 			ColorMenuTab = *pActiveColor;
 
 		Rect.Draw(ColorMenuTab, Corners, EdgeRounding);
-		if(!pActiveColor)
-		{
-			// Glowing accent strip at the bottom edge of active tabs.
-			CUIRect Accent = Rect;
-			Accent.h = 2.0f;
-			Accent.y = Rect.y + Rect.h - Accent.h;
-			Accent.VMargin(std::min(8.0f, Accent.w * 0.12f), &Accent);
-			LazyTheme::DrawAccentBar(Accent, 1.0f, 0.95f);
-		}
 	}
 	else
 	{
@@ -274,9 +252,9 @@ int CMenus::DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pTe
 int CMenus::DoButton_GridHeader(const void *pId, const char *pText, int Checked, const CUIRect *pRect, int Align)
 {
 	if(Checked == 2)
-		pRect->Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.95f), LazyTheme::AccentCyan(1.0f), 0.36f), IGraphics::CORNER_T, 5.0f);
+		pRect->Draw(ColorRGBA(1, 0.98f, 0.5f, 0.55f), IGraphics::CORNER_T, 5.0f);
 	else if(Checked)
-		pRect->Draw(LazyTheme::Mix(LazyTheme::HeaderTop(0.94f), LazyTheme::AccentCyan(1.0f), 0.20f), IGraphics::CORNER_T, 5.0f);
+		pRect->Draw(ColorRGBA(1, 1, 1, 0.5f), IGraphics::CORNER_T, 5.0f);
 
 	CUIRect Temp;
 	pRect->VMargin(5.0f, &Temp);
@@ -291,7 +269,7 @@ int CMenus::DoButton_Favorite(const void *pButtonId, const void *pParentId, bool
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 		TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
 		const float Alpha = Ui()->HotItem() == pButtonId ? 0.2f : 0.0f;
-		TextRender()->TextColor(Checked ? LazyTheme::Gold(0.8f + Alpha) : LazyTheme::TextMuted(0.8f + Alpha));
+		TextRender()->TextColor(Checked ? ColorRGBA(1.0f, 0.85f, 0.3f, 0.8f + Alpha) : ColorRGBA(0.5f, 0.5f, 0.5f, 0.8f + Alpha));
 		SLabelProperties Props;
 		Props.m_MaxWidth = pRect->w;
 		Ui()->DoLabel(pRect, FontIcon::STAR, 12.0f, TEXTALIGN_MC, Props);
@@ -308,15 +286,10 @@ int CMenus::DoButton_CheckBox_Common(const void *pId, const char *pText, const c
 	pRect->VSplitLeft(pRect->h, &Box, &Label);
 	Label.VSplitLeft(5.0f, nullptr, &Label);
 
-	const bool Checked = pBoxText[0] != '\0';
-	const bool Checkable = *pBoxText == 'X';
-	const bool Hot = Ui()->HotItem() == pId;
-
 	Box.Margin(2.0f, &Box);
-	CUIRect BoxBorder = Box;
-	BoxBorder.Margin(-1.0f, &BoxBorder);
-	BoxBorder.Draw((Checked ? LazyTheme::AccentCyan(0.62f) : LazyTheme::Border(0.52f)).WithMultipliedAlpha(Ui()->ButtonColorMul(pId)), IGraphics::CORNER_ALL, 4.0f);
-	Box.Draw(LazyTheme::ThemedButtonColor(ColorRGBA(1, 1, 1, 0.5f), Checked, Hot), IGraphics::CORNER_ALL, 3.0f);
+	Box.Draw(ColorRGBA(1, 1, 1, 0.25f * Ui()->ButtonColorMul(pId)), IGraphics::CORNER_ALL, 3.0f);
+
+	const bool Checkable = *pBoxText == 'X';
 	if(Checkable)
 	{
 		TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT);
@@ -410,7 +383,7 @@ ColorHSLA CMenus::DoButton_ColorPicker(const CUIRect *pRect, unsigned int *pHsla
 {
 	ColorHSLA HslaColor = ColorHSLA(*pHslaColor, Alpha);
 
-	ColorRGBA Outline = LazyTheme::Mix(LazyTheme::Border(0.85f), LazyTheme::AccentCyan(1.0f), 0.25f);
+	ColorRGBA Outline = ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f);
 	Outline.a *= Ui()->ButtonColorMul(pHslaColor);
 
 	CUIRect Rect;
@@ -749,13 +722,7 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 	Ui()->Screen()->Margin(160.0f, &Box);
 
 	Graphics()->TextureClear();
-	LazyTheme::DrawPanel(Box, 15.0f);
-	{
-		CUIRect Accent = Box;
-		Accent.h = 3.0f;
-		Accent.VMargin(28.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, 1.5f, 0.95f);
-	}
+	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
 	Box.Margin(20.0f, &Box);
 
 	CUIRect Label;
@@ -802,7 +769,7 @@ void CMenus::RenderNews(CUIRect MainView)
 
 	g_Config.m_UiUnreadNews = false;
 
-	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
+	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
 
 	MainView.HSplitTop(10.0f, nullptr, &MainView);
 	MainView.VSplitLeft(15.0f, nullptr, &MainView);
@@ -1217,7 +1184,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 	const char *pButtonText = "";
 	bool TopAlign = false;
 
-	bool WarningPopup = false;
+	ColorRGBA BgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f);
 	if(m_Popup == POPUP_MESSAGE || m_Popup == POPUP_CONFIRM)
 	{
 		pTitle = m_aPopupTitle;
@@ -1299,7 +1266,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 	}
 	else if(m_Popup == POPUP_WARNING)
 	{
-		WarningPopup = true;
+		BgColor = ColorRGBA(0.5f, 0.0f, 0.0f, 0.7f);
 		pTitle = m_aMessageTopic;
 		pExtraText = m_aMessageBody;
 		pButtonText = m_aMessageButton;
@@ -1319,26 +1286,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 	}
 
 	// Background
-	if(WarningPopup)
-	{
-		const ColorRGBA Top = LazyTheme::Mix(LazyTheme::Surface(0.96f), LazyTheme::Danger(1.0f), 0.30f);
-		const ColorRGBA Bottom = LazyTheme::Mix(LazyTheme::SurfaceDeep(0.96f), LazyTheme::Danger(1.0f), 0.22f);
-		CUIRect BorderRect = Box;
-		BorderRect.Margin(-1.0f, &BorderRect);
-		BorderRect.Draw(LazyTheme::Danger(0.80f), IGraphics::CORNER_ALL, 16.0f);
-		Box.Draw4(Top, Top, Bottom, Bottom, IGraphics::CORNER_ALL, 15.0f);
-	}
-	else
-	{
-		LazyTheme::DrawPanel(Box, 15.0f);
-		if(m_Popup != POPUP_FIRST_LAUNCH)
-		{
-			CUIRect Accent = Box;
-			Accent.h = 3.0f;
-			Accent.VMargin(28.0f, &Accent);
-			LazyTheme::DrawAccentBar(Accent, 1.5f, 0.95f);
-		}
-	}
+	Box.Draw(BgColor, IGraphics::CORNER_ALL, 15.0f);
 
 	// Title
 	{
@@ -2129,13 +2077,7 @@ void CMenus::RenderPopupConnecting(CUIRect Screen)
 
 	CUIRect Box, Label;
 	Screen.Margin(150.0f, &Box);
-	LazyTheme::DrawPanel(Box, 15.0f);
-	{
-		CUIRect Accent = Box;
-		Accent.h = 3.0f;
-		Accent.VMargin(28.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, 1.5f, 0.95f);
-	}
+	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
 	Box.Margin(20.0f, &Box);
 
 	Box.HSplitTop(24.0f, &Label, &Box);
@@ -2266,13 +2208,7 @@ void CMenus::RenderPopupLoading(CUIRect Screen)
 
 	CUIRect Box, Label;
 	Screen.Margin(150.0f, &Box);
-	LazyTheme::DrawPanel(Box, 15.0f);
-	{
-		CUIRect Accent = Box;
-		Accent.h = 3.0f;
-		Accent.VMargin(28.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, 1.5f, 0.95f);
-	}
+	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
 	Box.Margin(20.0f, &Box);
 
 	Box.HSplitTop(24.0f, &Label, &Box);
@@ -2517,16 +2453,26 @@ void CMenus::UpdateColors()
 {
 	ms_GuiColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true));
 
-	ms_ColorTabbarInactiveOutgame = LazyTheme::TabInactive(0.78f);
-	ms_ColorTabbarActiveOutgame = LazyTheme::TabActive(0.96f);
-	ms_ColorTabbarHoverOutgame = LazyTheme::TabHover(0.92f);
+	ms_ColorTabbarInactiveOutgame = ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f);
+	ms_ColorTabbarActiveOutgame = ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f);
+	ms_ColorTabbarHoverOutgame = ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f);
 
-	// In-game menus keep the configured UI color as a subtle tint so they
-	// still feel connected to the player's chosen theme.
-	const ColorRGBA UiTint = ms_GuiColor.WithAlpha(1.0f);
-	ms_ColorTabbarInactiveIngame = LazyTheme::Mix(LazyTheme::SurfaceRaised(0.82f), UiTint, 0.22f);
-	ms_ColorTabbarActiveIngame = LazyTheme::Mix(LazyTheme::HeaderTop(0.95f), UiTint, 0.18f);
-	ms_ColorTabbarHoverIngame = LazyTheme::Mix(LazyTheme::SurfaceHover(0.92f), LazyTheme::AccentCyan(1.0f), 0.14f);
+	const float ColorIngameScaleI = 0.5f;
+	const float ColorIngameScaleA = 0.2f;
+
+	ms_ColorTabbarInactiveIngame = ColorRGBA(
+		ms_GuiColor.r * ColorIngameScaleI,
+		ms_GuiColor.g * ColorIngameScaleI,
+		ms_GuiColor.b * ColorIngameScaleI,
+		ms_GuiColor.a * 0.8f);
+
+	ms_ColorTabbarActiveIngame = ColorRGBA(
+		ms_GuiColor.r * ColorIngameScaleA,
+		ms_GuiColor.g * ColorIngameScaleA,
+		ms_GuiColor.b * ColorIngameScaleA,
+		ms_GuiColor.a);
+
+	ms_ColorTabbarHoverIngame = ColorRGBA(1.0f, 1.0f, 1.0f, 0.75f);
 }
 
 void CMenus::RenderBackground()
@@ -2535,29 +2481,13 @@ void CMenus::RenderBackground()
 	const float ScreenWidth = ScreenHeight * Graphics()->ScreenAspect();
 	Graphics()->MapScreenToSize(ScreenWidth, ScreenHeight);
 
-	// render background color (user ui_color stays the base tone)
+	// render background color
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(ms_GuiColor.WithAlpha(1.0f));
 	const IGraphics::CQuadItem BackgroundQuadItem = IGraphics::CQuadItem(0, 0, ScreenWidth, ScreenHeight);
 	Graphics()->QuadsDrawTL(&BackgroundQuadItem, 1);
 	Graphics()->QuadsEnd();
-
-	// Deep navy vertical wash and soft cyan/violet corner glows so the
-	// fallback background matches the translucent card theme.
-	{
-		CUIRect Full = {0.0f, 0.0f, ScreenWidth, ScreenHeight};
-		const ColorRGBA TopWash = LazyTheme::SurfaceDeep(0.16f);
-		const ColorRGBA BottomWash = LazyTheme::SurfaceDeep(0.58f);
-		Full.Draw4(TopWash, TopWash, BottomWash, BottomWash, IGraphics::CORNER_NONE, 0.0f);
-		if(Graphics()->ScreenAspect() > 0.0f)
-		{
-			CUIRect CyanGlow = {0.0f, 0.0f, ScreenWidth * 0.55f, ScreenHeight * 0.75f};
-			CyanGlow.Draw4(LazyTheme::AccentCyan(0.085f), LazyTheme::AccentCyan(0.0f), LazyTheme::AccentCyan(0.0f), LazyTheme::AccentCyan(0.0f), IGraphics::CORNER_NONE, 0.0f);
-			CUIRect VioletGlow = {ScreenWidth * 0.50f, ScreenHeight * 0.30f, ScreenWidth * 0.50f, ScreenHeight * 0.70f};
-			VioletGlow.Draw4(LazyTheme::AccentViolet(0.0f), LazyTheme::AccentViolet(0.0f), LazyTheme::AccentViolet(0.09f), LazyTheme::AccentViolet(0.09f), IGraphics::CORNER_NONE, 0.0f);
-		}
-	}
 
 	// render the tiles
 	Graphics()->TextureClear();

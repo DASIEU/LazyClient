@@ -27,7 +27,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 	// render background
 	CUIRect Button, TabBar, RestartBar;
 	MainView.VSplitRight(120.0f, &MainView, &TabBar);
-	LazyTheme::DrawPanel(MainView, 10.0f, IGraphics::CORNER_B, 0.96f);
+	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
 	MainView.Margin(20.0f, &MainView);
 
 	const bool NeedRestart = m_NeedRestartGraphics || m_NeedRestartSound || m_NeedRestartUpdate;
@@ -48,14 +48,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 	const float TabButtonHeight = std::max(14.0f, std::min(26.0f, TabRowSpace - TabSpacing));
 
 	TabBar.HSplitTop(TabHeaderHeight, &Button, &TabBar);
-	Button.Draw4(LazyTheme::HeaderTop(0.96f), LazyTheme::HeaderBottom(0.96f), LazyTheme::HeaderTop(0.96f), LazyTheme::HeaderBottom(0.96f), IGraphics::CORNER_BR, 10.0f);
-	{
-		CUIRect Accent = Button;
-		Accent.h = 2.0f;
-		Accent.y = Button.y + Button.h - Accent.h;
-		Accent.VMargin(10.0f, &Accent);
-		LazyTheme::DrawAccentBar(Accent, 1.0f, 0.9f);
-	}
+	Button.Draw(ms_ColorTabbarActive, IGraphics::CORNER_BR, 10.0f);
 
 	const char *apTabs[SETTINGS_LENGTH] = {
 		Localize("Language"),
@@ -168,15 +161,14 @@ void CMenus::RenderSettings(CUIRect MainView)
 
 	if(NeedRestart)
 	{
-		RestartBar.Draw(LazyTheme::Mix(LazyTheme::Surface(0.90f), LazyTheme::Warning(1.0f), 0.12f), IGraphics::CORNER_ALL, 5.0f);
 		CUIRect RestartWarning, RestartButton;
 		RestartBar.VSplitRight(125.0f, &RestartWarning, &RestartButton);
 		RestartWarning.VSplitRight(10.0f, &RestartWarning, nullptr);
 		if(m_NeedRestartUpdate)
 		{
-			TextRender()->TextColor(LazyTheme::Warning(1.0f));
+			TextRender()->TextColor(1.0f, 0.4f, 0.4f, 1.0f);
 			Ui()->DoLabel(&RestartWarning, Localize("LazyClient needs to be restarted to complete update!"), 14.0f, TEXTALIGN_ML);
-			TextRender()->TextColor(TextRender()->DefaultTextColor());
+			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 		else
 		{
@@ -215,7 +207,7 @@ bool CMenus::RenderHslaScrollbars(CUIRect *pRect, unsigned int *pColor, bool Alp
 	Preview.HSplitTop(OffY / 2.0f, nullptr, &Preview);
 	Preview.HSplitTop(PreviewHeight, &Preview, nullptr);
 
-	Preview.Draw(LazyTheme::SurfaceDeep(0.96f), IGraphics::CORNER_ALL, 4.0f + PreviewMargin);
+	Preview.Draw(ColorRGBA(0.15f, 0.15f, 0.15f, 1.0f), IGraphics::CORNER_ALL, 4.0f + PreviewMargin);
 	Preview.Margin(PreviewMargin, &Preview);
 	Preview.Draw(color_cast<ColorRGBA>(Color.UnclampLighting(DarkestLight)), IGraphics::CORNER_ALL, 4.0f + PreviewMargin);
 
@@ -387,7 +379,7 @@ bool CMenus::RenderHslaScrollbars(CUIRect *pRect, unsigned int *pColor, bool Alp
 		Button.VSplitLeft(140.0f, &Label, &Button);
 		Label.VMargin(10.0f, &Label);
 
-		Button.Draw(LazyTheme::SurfaceDeep(0.96f), IGraphics::CORNER_ALL, 2.0f);
+		Button.Draw(ColorRGBA(0.15f, 0.15f, 0.15f, 1.0f), IGraphics::CORNER_ALL, 1.0f);
 
 		CUIRect Rail;
 		Button.Margin(2.0f, &Rail);
